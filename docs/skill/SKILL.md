@@ -198,7 +198,8 @@ Server-side rendering after `configure(client_key=..., profile="en:prod")` — n
 separate i18n init:
 
 ```python
-shipeasy.t("checkout.cta")                        # missing string -> the key
+shipeasy.t("checkout.cta", "Buy now")             # missing key/profile -> fallback (else the key)
+shipeasy.t("email.subject", "Hi {{name}}", name=u.name)  # fallback gets the same vars + plurals
 shipeasy.t("cart.count", count=3, profile="ru:prod")  # CLDR plurals: key.one/.few/.many/.other, ICU blocks
 f = shipeasy.i18n_format("ru:prod")               # bound to shipeasy.i18n_locale("ru:prod") -> "ru"
 f.date(dt); f.time(dt); f.number(1234.5); f.currency(10, "EUR"); f.list(["a", "b"]); f.relative(-1, "day")

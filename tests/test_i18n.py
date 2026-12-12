@@ -154,6 +154,56 @@ def test_t_uses_profile_language_for_plurals_when_blob_has_no_locale():
     assert e.t("q.count", count=5, profile="ru:prod") == "5 вопросов"
 
 
+# ---- fallback (sdk-ts i18n.t(key, fallback, vars) / sdk-ruby Shipeasy::I18n.t) --
+
+
+def test_missing_key_renders_fallback_with_variables_and_plurals():
+    e = _engine()
+    _stub_labels(e, "ru", dict(RU, **{"hi": "Привет, {{name}}"}))
+    assert e.t("hi", "Hello, {{name}}", name="Sam") == "Привет, Sam"
+    assert e.t("missing", "Hello, {{name}}", name="Sam") == "Hello, Sam"
+    assert e.t("missing", "Hello, {{name}}", {"name": "Sam"}) == "Hello, Sam"
+    assert (
+        e.t("missing", "{count, plural, one {# вопрос} few {# вопроса} many {# вопросов} other {# вопроса}}", count=5)
+        == "5 вопросов"
+    )
+    # found plural form still wins over the fallback
+    assert e.t("q.count", "{{count}} questions", count=21) == "21 вопрос"
+    assert e.t("missing") == "missing"
+
+
+def test_unfetchable_profile_renders_fallback():
+    e = _engine()
+    e._fetch_i18n_labels = lambda profile: None
+    assert e.t("email.subject", "Welcome, {{name}}", name="Sam") == "Welcome, Sam"
+    assert e.t("q", "{count, plural, one {# item} other {# items}}", count=1, profile="ru:prod") == "1 item"
+    assert e.t("email.subject") == "email.subject"
+
+
+def test_mapping_in_fallback_position_is_the_variables():
+    e = _engine()
+    _stub_labels(e, "en", {"cart.count": "{{count}} items"})
+    assert e.t("cart.count", {"count": 2}) == "2 items"
+    assert e.t("cart.count", {"count": 2}, {"count": 3}) == "3 items"  # explicit variables win
+    assert e.t("cart.count", {"count": 2}, count=4) == "4 items"
+    assert e.t("cart.count", variables={"count": 5}) == "5 items"
+
+
+def test_fallback_in_test_mode_still_returns_key():
+    shipeasy.configure_for_testing()
+    assert shipeasy.t("email.subject", "Welcome, {{name}}", name="Sam") == "email.subject"
+
+
+def test_module_level_t_passes_fallback(monkeypatch):
+    shipeasy.configure(
+        "sdk_server_x", init=False, client_key="sdk_client_abc",
+        is_network_enabled=True, disable_telemetry=True, disable_internal_error_reporting=True,
+    )
+    shipeasy.get_global_engine()._fetch_i18n_labels = lambda p: None
+    assert shipeasy.t("k", "Hi {{n}}", n=1) == "Hi 1"
+    assert shipeasy.t("k", {"n": 1}) == "k"
+
+
 def test_t_never_raises():
     e = _engine()
     e._fetch_i18n_labels = lambda profile: {"strings": "not a dict"}

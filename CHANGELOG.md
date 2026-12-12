@@ -8,14 +8,19 @@ The Python SDK now renders translated copy during SSR with the same surface as
 sdk-ruby 4.9.1 and sdk-ts 9.7.0, through the package-level helpers (no separate
 i18n init — the configured `client_key` / `profile` / `cdn_base_url` drive it):
 
-- `shipeasy.t(key, variables=None, *, profile=None, **kw)` — fetches the
+- `shipeasy.t(key, fallback=None, variables=None, *, profile=None, **kw)` —
+  same contract as sdk-ts `i18n.t(key, fallback, vars)` and sdk-ruby
+  `Shipeasy::I18n.t`, usable anywhere (emails, jobs, scripts). It fetches the
   profile's published strings (`GET {cdn}/sdk/i18n/strings?profile=…`,
   `X-SDK-Key` = the client key, falling back to the server key), interpolates
   `{{var}}`, then expands ICU `{count, plural, =0 {…} one {# …} other {# …}}`
   blocks. A numeric `count` tries `key.<category>`, `key.other`, then `key`,
   using CLDR cardinal rules ported from sdk-ruby (same locales, unknown → English;
-  no dependency). Missing blob or key → the key; `configure_for_testing` →
-  the key verbatim. Never raises.
+  no dependency). A missing key or an unfetchable profile renders `fallback`
+  with the same variables and plural rules; with no fallback, the key. A
+  mapping in the `fallback` position is taken as the variables, so
+  `t("k", {"count": 2})` works. `configure_for_testing` → the key verbatim.
+  Never raises.
 - Strings blobs are cached in-process per profile for `i18n_cache_ttl` seconds
   (new `configure()` option, default 60). A failed fetch logs a warning and is
   retried after 5s; a failed re-fetch keeps serving the stale blob.

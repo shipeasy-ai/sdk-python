@@ -878,6 +878,7 @@ class Engine:
     def t(
         self,
         key: str,
+        fallback: Any = None,
         variables: Optional[Mapping[str, Any]] = None,
         *,
         profile: Optional[str] = None,
@@ -885,15 +886,25 @@ class Engine:
     ) -> str:
         """Translate ``key`` server-side for ``profile`` (default: configured).
 
+        Same contract as sdk-ts's ``i18n.t(key, fallback, vars)`` and
+        sdk-ruby's ``Shipeasy::I18n.t``: a missing key — or a profile whose
+        strings can't be fetched — renders ``fallback`` (with the same
+        variables and plural rules); with no fallback, the key.
+
         Variables come as a mapping, keywords, or both (``t("q.count",
-        count=5)``); ``{{var}}`` placeholders are interpolated, then ICU
-        ``{count, plural, …}`` blocks expanded. A numeric ``count`` picks
-        ``key.<category>`` (CLDR: zero/one/two/few/many/other), then
-        ``key.other``, then ``key``. A missing blob or key returns the key, and
-        test/offline mode returns the key verbatim so assertions see stable data.
-        Never raises.
+        count=5)``). A mapping in the ``fallback`` position is taken as the
+        variables, so ``t("k", {"count": 2})`` keeps working. ``{{var}}``
+        placeholders are interpolated, then ICU ``{count, plural, …}`` blocks
+        expanded; a numeric ``count`` picks ``key.<category>`` (CLDR:
+        zero/one/two/few/many/other), then ``key.other``, then ``key``.
+        Test/offline mode returns the key verbatim so assertions see stable
+        data. Never raises.
         """
         try:
+            if isinstance(fallback, Mapping):
+                merged = dict(fallback)
+                merged.update(variables or {})
+                variables, fallback = merged, None
             vars_: dict = dict(variables or {})
             if kw:
                 vars_.update(kw)
@@ -902,20 +913,23 @@ class Engine:
             blob = self.i18n_labels(profile)
             strings = blob.get("strings") if blob else None
             if not isinstance(strings, Mapping):
-                return key
-            locale = blob.get("locale") or self._i18n_profile(profile).split(":")[0]
-            value: Any = key
-            for k in _i18n_plurals.candidate_keys(key, vars_, locale):
-                if strings.get(k) is not None:
-                    value = strings[k]
-                    break
+                strings = None
+            locale = (blob.get("locale") if blob else None) or self._i18n_profile(profile).split(":")[0]
+            value: Any = None
+            if strings is not None:
+                for k in _i18n_plurals.candidate_keys(key, vars_, locale):
+                    if strings.get(k) is not None:
+                        value = strings[k]
+                        break
+            if value is None:
+                value = fallback if fallback is not None else key
             value = str(value)
             for k, v in vars_.items():
                 value = value.replace("{{%s}}" % k, "" if v is None else str(v))
             return _i18n_plurals.format_plural(value, vars_, locale)
         except Exception as e:  # noqa: BLE001
             _log.warn("i18n: t(%r) failed: %s", key, e)
-            return key
+            return fallback if isinstance(fallback, str) else key
 
     def i18n_inline_data(self, profile: Optional[str] = None) -> str:
         """Return ``<script id="i18n-data" type="application/json">`` carrying the
@@ -1436,20 +1450,27 @@ def i18n_script_tag(
 
 def t(
     key: str,
+    fallback: Any = None,
     variables: Optional[Mapping[str, Any]] = None,
     *,
     profile: Optional[str] = None,
     **kw: Any,
 ) -> str:
-    """Translate ``key`` server-side: ``shipeasy.t("cart.count", count=3)``.
+    """Translate ``key`` server-side — usable anywhere, not just templates
+    (emails, jobs, scripts)::
 
-    Variables as a mapping and/or keywords; ``profile`` defaults to what
-    ``configure()`` set. Plurals via ``key.<category>`` suffix keys or ICU
-    ``{count, plural, …}`` blocks. Returns the key when the string is missing
-    (and verbatim under ``configure_for_testing``). Never raises once
+        shipeasy.t("email.welcome.subject", "Welcome, {{name}}", name=user.name)
+        shipeasy.t("cart.count", count=3)
+
+    A missing key (or an unfetchable profile) renders ``fallback`` with the same
+    variables and plural rules; with no fallback, the key. Variables as a
+    mapping and/or keywords; a mapping in the ``fallback`` position is taken as
+    the variables. ``profile`` defaults to what ``configure()`` set. Plurals via
+    ``key.<category>`` suffix keys or ICU ``{count, plural, …}`` blocks. Returns
+    the key verbatim under ``configure_for_testing``. Never raises once
     configured — delegates to the configured global engine.
     """
-    return _require_global("t").t(key, variables, profile=profile, **kw)
+    return _require_global("t").t(key, fallback, variables, profile=profile, **kw)
 
 
 def i18n_locale(profile: Optional[str] = None) -> str:

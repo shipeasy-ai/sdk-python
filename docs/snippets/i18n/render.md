@@ -8,10 +8,13 @@ locale-bound formatters. Assumes `configure()` ran at startup (with
 import shipeasy
 
 # key                           the i18n key to render
+# fallback=None                 text rendered (same variables + plurals) when the key is
+#                               missing or the profile can't be fetched; None -> the key
+#                               (a mapping here is taken as the variables)
 # variables=None                mapping of placeholder values (or pass them as keywords)
 # profile=None                  locale profile (default: the configured profile, else "en:prod")
-# Returns the key itself when the string is missing; never raises.
-label = shipeasy.t("checkout.cta", profile="{{PROFILE}}")
+# Never raises.
+label = shipeasy.t("checkout.cta", "Buy now", profile="{{PROFILE}}")
 ```
 
 ### Plurals
