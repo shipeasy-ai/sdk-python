@@ -26,8 +26,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install (with the openfeature extra) + pytest
-        run: pip install -e ".[openfeature]" pytest
+      # The i18n extra (babel) runs the locale-data formatter tests; the
+      # no-babel fallback is covered by tests that hide babel via monkeypatch.
+      - name: Install (with the openfeature + i18n extras) + pytest
+        run: pip install -e ".[openfeature,i18n]" pytest
 
       - name: Run tests
         run: pytest -q

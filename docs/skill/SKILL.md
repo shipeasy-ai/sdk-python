@@ -1,6 +1,6 @@
 ---
 name: shipeasy-python
-description: Use Shipeasy (feature flags, configs, kill switches, A/B experiments, i18n) from Python. Covers configure() + Client(user), get_flag/get_config/universe(name).assign(), track, testing, OpenFeature.
+description: Use Shipeasy (feature flags, configs, kill switches, A/B experiments, i18n) from Python. Covers configure() + Client(user), get_flag/get_config/universe(name).assign(), track, server-side i18n t()/i18n_format(), testing, OpenFeature.
 ---
 
 # Shipeasy Python SDK
@@ -185,7 +185,8 @@ links the browser's error to this server exception — no code needed.
   `assign()` itself is side-effect free, and `a.get(field, fallback,
   exposure=False)` peeks without logging. There is no manual `log_exposure`.
 - SSR tags — every argument optional (defaults from `configure()`):
-  `shipeasy.bootstrap_script_tag(user)`, `shipeasy.i18n_script_tag()`,
+  `shipeasy.bootstrap_script_tag(user)`, `shipeasy.i18n_head_tags()` /
+  `shipeasy.i18n_script_tag()`,
   `shipeasy.devtools_script_tag()` (overlay; needs `project_id` + `client_key`;
   opens with Shift+Alt+S or `?se=1`).
 
@@ -193,7 +194,22 @@ links the browser's error to this server exception — no code needed.
 
 ## i18n
 
-No server-side `t()`. The browser's Shipeasy **client** SDK renders labels; this
-server SDK only emits the loader tag (public client key) during SSR.
+Server-side rendering after `configure(client_key=..., profile="en:prod")` — no
+separate i18n init:
 
-→ More: `pages/i18n.md` · snippets `snippets/i18n/setup.md`.
+```python
+shipeasy.t("checkout.cta")                        # missing string -> the key
+shipeasy.t("cart.count", count=3, profile="ru:prod")  # CLDR plurals: key.one/.few/.many/.other, ICU blocks
+f = shipeasy.i18n_format("ru:prod")               # bound to shipeasy.i18n_locale("ru:prod") -> "ru"
+f.date(dt); f.time(dt); f.number(1234.5); f.currency(10, "EUR"); f.list(["a", "b"]); f.relative(-1, "day")
+head = shipeasy.i18n_head_tags(profile="ru:prod") # inline strings + loader, same profile
+```
+
+- Strings come from the CDN, cached in-process per profile
+  (`configure(i18n_cache_ttl=60)`); `configure_for_testing` makes `t()` return
+  the key verbatim.
+- Formatters need `pip install "shipeasy[i18n]"` (Babel) for locale data,
+  otherwise render locale-neutral; they never raise (bad date → `"Invalid Date"`).
+  Numeric dates are POSIX seconds.
+
+→ More: `pages/i18n.md` · snippets `snippets/i18n/setup.md`, `snippets/i18n/render.md`.

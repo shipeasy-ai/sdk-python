@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.31.0 (2026-12-12)
+
+### Server-side i18n: `t()`, locale, formatters, head tags (shipeasy ops #743 / #744 / #740 parity)
+
+The Python SDK now renders translated copy during SSR with the same surface as
+sdk-ruby 4.9.1 and sdk-ts 9.7.0, through the package-level helpers (no separate
+i18n init — the configured `client_key` / `profile` / `cdn_base_url` drive it):
+
+- `shipeasy.t(key, variables=None, *, profile=None, **kw)` — fetches the
+  profile's published strings (`GET {cdn}/sdk/i18n/strings?profile=…`,
+  `X-SDK-Key` = the client key, falling back to the server key), interpolates
+  `{{var}}`, then expands ICU `{count, plural, =0 {…} one {# …} other {# …}}`
+  blocks. A numeric `count` tries `key.<category>`, `key.other`, then `key`,
+  using CLDR cardinal rules ported from sdk-ruby (same locales, unknown → English;
+  no dependency). Missing blob or key → the key; `configure_for_testing` →
+  the key verbatim. Never raises.
+- Strings blobs are cached in-process per profile for `i18n_cache_ttl` seconds
+  (new `configure()` option, default 60). A failed fetch logs a warning and is
+  retried after 5s; a failed re-fetch keeps serving the stale blob.
+- `shipeasy.i18n_locale(profile=None)` — the blob's `locale`, else the profile's
+  language (`ru` for `ru:prod`), else `en`.
+- `shipeasy.i18n_format(profile=None)` → `I18nFormat` with `date`, `time`,
+  `number`, `currency(value, code)`, `list(items)` and `relative(value | amount,
+  unit, now=…)`, bound to that locale. Locale data comes from `babel` when
+  installed (new `shipeasy[i18n]` extra); otherwise a locale-neutral rendering.
+  Never raises — a bad date renders `"Invalid Date"`, like sdk-ts.
+- `shipeasy.i18n_inline_data(profile=None)` — `<script id="i18n-data"
+  type="application/json">` with the blob, escaped so `</script>` / `<!--` in a
+  value cannot break out.
+- `shipeasy.i18n_head_tags(profile=None, *, hide_until_ready=False)` — inline
+  data + loader tag, both carrying the SAME profile (the sdk-ruby #740 bug).
+- `i18n_script_tag(...)` takes `hide_until_ready=` (adds
+  `data-hide-until-ready="true"`).
+
 ## 0.30.0 (2026-11-21)
 
 ### Overrides reach APIs on sibling subdomains (shipeasy ops #714)

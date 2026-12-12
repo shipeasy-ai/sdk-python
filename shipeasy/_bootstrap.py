@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from typing import Any, Mapping, Optional
 
 _DEFAULT_CDN_BASE = "https://cdn.shipeasy.ai"
@@ -83,18 +84,47 @@ def render_i18n_tag(
     profile: str = "en:prod",
     *,
     base_url: Optional[str] = None,
+    hide_until_ready: bool = False,
 ) -> str:
     """Render the i18n loader tag. The loader fetches translations for the
-    profile using the PUBLIC client key (safe to embed in HTML)."""
+    profile using the PUBLIC client key (safe to embed in HTML).
+
+    ``hide_until_ready`` adds ``data-hide-until-ready="true"``: the loader keeps
+    the page hidden until strings are applied, so keys never flash. Always an
+    explicit ``</script>`` — HTML has no self-closing script element."""
     base = _cdn_base(base_url)
     src = html.escape(f"{base}/sdk/i18n/loader.js", quote=True)
-    return (
-        f'<script src="{src}" '
-        + _attr("data-key", client_key or "")
-        + " "
-        + _attr("data-profile", profile or "en:prod")
-        + "></script>"
-    )
+    attrs = [
+        _attr("data-key", client_key or ""),
+        _attr("data-profile", profile or "en:prod"),
+    ]
+    if hide_until_ready:
+        attrs.append(_attr("data-hide-until-ready", "true"))
+    return f'<script src="{src}" ' + " ".join(attrs) + "></script>"
+
+
+# Characters that could end the <script> element or start an HTML comment from
+# inside a JSON string value (`</script>`, `<!--`), plus the two line
+# separators JavaScript once treated as newlines. JSON allows every one of them
+# as a \uXXXX escape, so the payload parses back to the same strings.
+_INLINE_JSON_ESCAPES = {
+    "<": "\\u003c",
+    ">": "\\u003e",
+    "&": "\\u0026",
+    "\u2028": "\\u2028",
+    "\u2029": "\\u2029",
+}
+_INLINE_JSON_RE = re.compile("[<>&\u2028\u2029]")
+
+
+def render_i18n_inline_data(label_file: Mapping[str, Any]) -> str:
+    """Render the profile's strings blob as ``<script id="i18n-data"
+    type="application/json">`` so the loader applies translations on first
+    paint without a round-trip. A translator-authored value containing
+    ``</script>`` cannot break out of the element."""
+    body = json.dumps(label_file, ensure_ascii=False, separators=(",", ":"))
+    body = _INLINE_JSON_RE.sub(lambda m: _INLINE_JSON_ESCAPES[m.group(0)], body)
+    return f'<script id="i18n-data" type="application/json">{body}</script>'
 
 
 def render_devtools_tag(

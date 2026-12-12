@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "shipeasy"
-version = "0.30.0"
+version = "0.31.0"
 description = "Shipeasy server SDK for Python — feature flags, configs, experiments, metrics."
 readme = "README.md"
 license = { text = "MIT" }
@@ -24,6 +24,11 @@ openfeature = ["openfeature-sdk>=0.7"]
 # Django apps already depend on Django themselves; this extra is for discovery —
 # the base SDK never imports Django (shipeasy.django imports it lazily).
 django = ["django>=3.2"]
+# Locale data for the i18n formatters (`shipeasy.i18n_format(profile).date(...)`
+# / number / currency / list / relative). Optional: without it the formatters
+# render a locale-neutral fallback, and `t()` plurals never need it (the CLDR
+# plural rules are inlined). Install: pip install "shipeasy[i18n]"
+i18n = ["babel>=2.9"]
 # Admin API client (`shipeasy.admin.AdminClient`) — a raw client generated from
 # the Shipeasy OpenAPI spec for *administering* resources (create gates, start
 # experiments, …). Off by default; the base SDK never imports `shipeasy.admin`.

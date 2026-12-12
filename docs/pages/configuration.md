@@ -66,7 +66,8 @@ Any of these pass straight through `configure(...)` as keyword arguments:
 | `log_level` | `str` | `"warn"` | Verbosity of the SDK's own internal diagnostics. See below. |
 | `disable_internal_error_reporting` | `bool` | `False` | Opt out of SDK self-monitoring (see below). Your `see()` reporting is unaffected. |
 | `client_key` | `str` | `None` | **Public** client key (`sdk_client_…`) — the default for the SSR i18n / devtools tags. Never the server key. See [advanced](advanced.md). |
-| `profile` | `str` | `"en:prod"` | Default i18n profile the SSR tags carry. See [i18n](i18n.md). |
+| `profile` | `str` | `"en:prod"` | Default i18n profile for `t()`, the formatters and the SSR tags. See [i18n](i18n.md). |
+| `i18n_cache_ttl` | `float` | `60` | Seconds a profile's fetched i18n strings are reused in-process before `t()` re-fetches them. See [i18n](i18n.md). |
 | `project_id` | `str` | `None` | Your project id (`proj_…`) — read by `devtools_script_tag`. See [advanced](advanced.md). |
 | `dev_overrides` | `bool` | `False` | Dev/test only: honor the unsigned `se_ov_dev` URL-override cookie on server reads. Ignored (with a warning) in production. See [advanced](advanced.md). |
 | `cdn_base_url` | `str` | `https://cdn.shipeasy.ai` | CDN origin the SSR tags are built against. |

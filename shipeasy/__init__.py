@@ -11,6 +11,11 @@ from ._client import (
     clear_overrides,
     on_change,
     i18n_script_tag,
+    i18n_head_tags,
+    i18n_inline_data,
+    i18n_locale,
+    i18n_format,
+    t,
     bootstrap_script_tag,
     devtools_script_tag,
     get_global_engine,
@@ -27,6 +32,7 @@ from ._detail import (
     DEFAULT,
 )
 from ._eval import Assignment
+from ._i18n_format import I18nFormat
 from ._hash import murmur3
 from ._sticky import StickyBucketStore, InMemoryStickyStore, StickyEntry
 from .middleware import AnonIdMiddleware, AnonIdASGIMiddleware
@@ -56,6 +62,12 @@ __all__ = [
     "clear_overrides",
     "on_change",
     "i18n_script_tag",
+    "i18n_head_tags",
+    "i18n_inline_data",
+    "i18n_locale",
+    "i18n_format",
+    "I18nFormat",
+    "t",
     "bootstrap_script_tag",
     "devtools_script_tag",
     "get_global_engine",

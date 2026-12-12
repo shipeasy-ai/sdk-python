@@ -42,6 +42,15 @@ pip install "shipeasy[openfeature]"      # poetry add "shipeasy[openfeature]" / 
 Importing the base `shipeasy` package never requires `openfeature-sdk`; only
 importing `shipeasy.openfeature` does. See [openfeature](openfeature.md).
 
+The i18n formatters (`shipeasy.i18n_format(...)` dates, numbers, money, lists,
+relative times) read locale data from Babel when it is installed; without it
+they render a locale-neutral fallback. `t()` and its plural rules need nothing
+extra. See [i18n](i18n.md):
+
+```bash
+pip install "shipeasy[i18n]"
+```
+
 ## `configure()` — once per process
 
 Call `configure()` **once** at process start, then construct a cheap, user-bound

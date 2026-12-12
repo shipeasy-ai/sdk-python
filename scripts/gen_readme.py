@@ -36,7 +36,7 @@ PAGE_BLURB = {
     "configs": "`get_config`, typed decode, defaults.",
     "killswitches": "`get_killswitch`, named switches.",
     "experiments": "`get_experiment`, `log_exposure`, `track`.",
-    "i18n": "SSR loader tag (rendering is client-side).",
+    "i18n": "Server-side `t()`, plurals, locale formatters, `<head>` tags.",
     "error-reporting": "`see()` structured error reporting.",
     "testing": "`configure_for_testing` / `configure_for_offline`, overrides.",
     "openfeature": "`ShipeasyProvider` (OpenFeature server provider).",

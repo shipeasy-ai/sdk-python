@@ -84,7 +84,7 @@ Constructing `Client(user)` before `configure()` raises `RuntimeError`.
 | [Dynamic configs](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/configs.md) | `get_config`, typed decode, defaults. |
 | [Kill switches](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/killswitches.md) | `get_killswitch`, named switches. |
 | [Experiments](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/experiments.md) | `get_experiment`, `log_exposure`, `track`. |
-| [Internationalization](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/i18n.md) | SSR loader tag (rendering is client-side). |
+| [Internationalization](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/i18n.md) | Server-side `t()`, plurals, locale formatters, `<head>` tags. |
 | [Error reporting](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/error-reporting.md) | `see()` structured error reporting. |
 | [Testing](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/testing.md) | `configure_for_testing` / `configure_for_offline`, overrides. |
 | [OpenFeature](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/openfeature.md) | `ShipeasyProvider` (OpenFeature server provider). |

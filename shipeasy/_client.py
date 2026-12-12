@@ -4,6 +4,7 @@ import json
 import logging
 import threading
 import time
+import urllib.parse
 import urllib.request
 import urllib.error
 from typing import Any, Callable, Mapping, Optional, Sequence, TypeVar
@@ -17,7 +18,15 @@ from ._eval import (
     param_defaults_from_schema,
     _enabled,
 )
-from ._bootstrap import render_bootstrap_tag, render_devtools_tag, render_i18n_tag
+from ._bootstrap import (
+    _cdn_base,
+    render_bootstrap_tag,
+    render_devtools_tag,
+    render_i18n_inline_data,
+    render_i18n_tag,
+)
+from ._i18n_format import I18nFormat, locale_from_profile
+from . import _i18n_plurals
 from ._sticky import StickyBucketStore, InMemoryStickyStore, StickyEntry
 from ._detail import (
     FlagDetail,
@@ -59,6 +68,14 @@ def _with_anon_id(user: Mapping[str, Any]) -> Mapping[str, Any]:
 
 _DEFAULT_BASE_URL = "https://api.shipeasy.ai"
 _DEFAULT_POLL_INTERVAL = 30
+# i18n strings-blob cache. The TTL is how stale a published edit may be on a
+# server-rendered page; the timeout bounds how long a render can block on the
+# CDN (same 2s budget as sdk-ts's fetchLabelsForSSR). A failed fetch is not
+# retried for _I18N_FAILURE_BACKOFF seconds, so a CDN outage costs one slow
+# render per profile per backoff window instead of one per request.
+_DEFAULT_I18N_CACHE_TTL = 60.0
+_I18N_FETCH_TIMEOUT = 2.0
+_I18N_FAILURE_BACKOFF = 5.0
 
 
 class Engine:
@@ -80,6 +97,7 @@ class Engine:
         project_id: Optional[str] = None,
         cdn_base_url: Optional[str] = None,
         dev_overrides: bool = False,
+        i18n_cache_ttl: float = _DEFAULT_I18N_CACHE_TTL,
     ) -> None:
         # Set the SDK's internal log verbosity first, so any diagnostic emitted
         # during the rest of construction is already gated. An unknown value is
@@ -140,6 +158,12 @@ class Engine:
         # Missing-setting warnings, deduped per (helper, setting): a tag helper
         # runs on every render and one misconfiguration must not log per request.
         self._warned_tag_settings: set = set()
+        # i18n strings blobs, per profile: profile -> (blob or None, expires_at
+        # monotonic). In-process on purpose — every render of a page reads the
+        # same blob, and a shared cache would add a dependency for no gain.
+        self._i18n_cache_ttl = float(i18n_cache_ttl)
+        self._i18n_cache: dict = {}
+        self._i18n_lock = threading.Lock()
         self._flags_blob: Optional[dict] = None
         # Project verify key for signed DevTools overrides (se_ov cookie), served
         # at the top level of /sdk/flags. Absent -> overrides never trusted.
@@ -739,12 +763,14 @@ class Engine:
         profile: Optional[str] = None,
         *,
         base_url: Optional[str] = None,
+        hide_until_ready: bool = False,
     ) -> str:
         """Return the i18n loader ``<script>`` tag (uses the PUBLIC client key).
 
         Every argument is optional and falls back to ``configure()``:
         ``client_key`` to the configured ``client_key``, ``profile`` to
-        ``profile``, ``base_url`` to ``cdn_base_url``.
+        ``profile``, ``base_url`` to ``cdn_base_url``. ``hide_until_ready``
+        keeps the page hidden until the loader has applied strings.
         """
         key = client_key or self._client_key
         self._warn_missing_tag_setting("i18n_script_tag", "client_key", key)
@@ -752,7 +778,174 @@ class Engine:
             key or "",
             profile or self._profile or "en:prod",
             base_url=base_url or self._cdn_base_url,
+            hide_until_ready=hide_until_ready,
         )
+
+    # ------------------------------------------------------------------
+    # Server-side i18n: t(), locale, formatters, inline data + head tags.
+    # Same surface as sdk-ruby's view helpers and sdk-ts's i18n facade
+    # (shipeasy ops #743 / #744 / #740).
+    # ------------------------------------------------------------------
+
+    def _i18n_profile(self, profile: Optional[str]) -> str:
+        return profile or self._profile or "en:prod"
+
+    def i18n_labels(self, profile: Optional[str] = None) -> Optional[dict]:
+        """Return the profile's published strings blob
+        (``{"locale": ..., "strings": {key: value}}``), or ``None`` when it
+        cannot be fetched. Never raises.
+
+        Publishing is PROFILE-WIDE: the whole profile is one blob served from
+        ``/sdk/i18n/strings`` (the endpoint the browser loader uses), so there is
+        no sub-profile unit to select. Cached in-process per profile for
+        ``i18n_cache_ttl`` seconds; a failed re-fetch keeps serving the stale
+        copy rather than regressing every string to its key. Offline / test
+        mode never fetches.
+        """
+        try:
+            if self._test_mode:
+                return None
+            prof = self._i18n_profile(profile)
+            now = time.monotonic()
+            with self._i18n_lock:
+                hit = self._i18n_cache.get(prof)  # (blob or None, expires_at)
+            if hit is not None and now < hit[1]:
+                return hit[0]
+            fresh = self._fetch_i18n_labels(prof)
+            backoff = min(self._i18n_cache_ttl, _I18N_FAILURE_BACKOFF)
+            # A failed re-fetch keeps the stale blob (retried after the backoff)
+            # rather than regressing every string to its key.
+            blob = fresh if fresh is not None else (hit[0] if hit is not None else None)
+            expires = now + (self._i18n_cache_ttl if fresh is not None else backoff)
+            with self._i18n_lock:
+                self._i18n_cache[prof] = (blob, expires)
+            return blob
+        except Exception as e:  # noqa: BLE001 — a render must never fail on i18n
+            _log.warn("i18n: label lookup failed: %s", e)
+            return None
+
+    def _fetch_i18n_labels(self, profile: str) -> Optional[dict]:
+        """One GET of the strings blob. Failure → None, logged at warn."""
+        # The public client key is what the endpoint is built for; the server key
+        # also works (the route accepts it for server-side use), so an app that
+        # configured only api_key still gets SSR strings.
+        key = self._client_key or self._api_key
+        if not key:
+            self._warn_missing_tag_setting("t", "client_key", key)
+            return None
+        url = (
+            f"{_cdn_base(self._cdn_base_url)}/sdk/i18n/strings?profile="
+            f"{urllib.parse.quote(profile, safe='')}"
+        )
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"X-SDK-Key": key, "Accept": "application/json"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=_I18N_FETCH_TIMEOUT) as resp:
+                status = getattr(resp, "status", 200)
+                if status != 200:
+                    raise RuntimeError(f"HTTP {status}")
+                body = json.loads(resp.read())
+            if not isinstance(body, dict):
+                raise ValueError("strings blob is not a JSON object")
+            if not isinstance(body.get("strings"), dict):
+                body["strings"] = {}
+            return body
+        except Exception as e:  # noqa: BLE001
+            _log.warn("i18n: failed to fetch labels for profile %r: %s", profile, e)
+            return None
+
+    def i18n_locale(self, profile: Optional[str] = None) -> str:
+        """BCP 47 locale for ``profile`` (default: the configured profile): the
+        fetched blob's ``locale``, else the profile's language (``"ru"`` for
+        ``"ru:prod"``), else ``"en"``. Never raises."""
+        try:
+            blob = self.i18n_labels(profile)
+            loc = blob.get("locale") if blob else None
+            if isinstance(loc, str) and loc:
+                return loc
+            return locale_from_profile(self._i18n_profile(profile)) or "en"
+        except Exception:  # noqa: BLE001
+            return "en"
+
+    def i18n_format(self, profile: Optional[str] = None) -> I18nFormat:
+        """Formatters (``date`` / ``time`` / ``number`` / ``currency`` / ``list``
+        / ``relative``) bound to :meth:`i18n_locale` for ``profile``."""
+        return I18nFormat(self.i18n_locale(profile))
+
+    def t(
+        self,
+        key: str,
+        variables: Optional[Mapping[str, Any]] = None,
+        *,
+        profile: Optional[str] = None,
+        **kw: Any,
+    ) -> str:
+        """Translate ``key`` server-side for ``profile`` (default: configured).
+
+        Variables come as a mapping, keywords, or both (``t("q.count",
+        count=5)``); ``{{var}}`` placeholders are interpolated, then ICU
+        ``{count, plural, …}`` blocks expanded. A numeric ``count`` picks
+        ``key.<category>`` (CLDR: zero/one/two/few/many/other), then
+        ``key.other``, then ``key``. A missing blob or key returns the key, and
+        test/offline mode returns the key verbatim so assertions see stable data.
+        Never raises.
+        """
+        try:
+            vars_: dict = dict(variables or {})
+            if kw:
+                vars_.update(kw)
+            if self._test_mode:
+                return key
+            blob = self.i18n_labels(profile)
+            strings = blob.get("strings") if blob else None
+            if not isinstance(strings, Mapping):
+                return key
+            locale = blob.get("locale") or self._i18n_profile(profile).split(":")[0]
+            value: Any = key
+            for k in _i18n_plurals.candidate_keys(key, vars_, locale):
+                if strings.get(k) is not None:
+                    value = strings[k]
+                    break
+            value = str(value)
+            for k, v in vars_.items():
+                value = value.replace("{{%s}}" % k, "" if v is None else str(v))
+            return _i18n_plurals.format_plural(value, vars_, locale)
+        except Exception as e:  # noqa: BLE001
+            _log.warn("i18n: t(%r) failed: %s", key, e)
+            return key
+
+    def i18n_inline_data(self, profile: Optional[str] = None) -> str:
+        """Return ``<script id="i18n-data" type="application/json">`` carrying the
+        profile's strings blob, so the browser loader applies translations on
+        first paint without a round-trip. Empty string when no blob is
+        available. JSON is escaped so a value cannot close the element."""
+        try:
+            blob = self.i18n_labels(profile)
+            return render_i18n_inline_data(blob) if blob else ""
+        except Exception as e:  # noqa: BLE001
+            _log.warn("i18n: inline data failed: %s", e)
+            return ""
+
+    def i18n_head_tags(
+        self,
+        profile: Optional[str] = None,
+        *,
+        hide_until_ready: bool = False,
+    ) -> str:
+        """Inline data + loader tag for ``<head>``, both for the SAME profile."""
+        # Same profile on both halves: the loader re-fetches whatever its
+        # data-profile names, so a loader left on the configured profile would
+        # replace the inlined per-user language with the default one
+        # (sdk-ruby #740).
+        prof = self._i18n_profile(profile)
+        parts = [
+            self.i18n_inline_data(prof),
+            self.i18n_script_tag(profile=prof, hide_until_ready=hide_until_ready),
+        ]
+        return "\n".join(p for p in parts if p)
 
     def devtools_script_tag(
         self,
@@ -1227,6 +1420,7 @@ def i18n_script_tag(
     profile: Optional[str] = None,
     *,
     base_url: Optional[str] = None,
+    hide_until_ready: bool = False,
 ) -> str:
     """Return the i18n loader ``<script>`` tag (public client key) for SSR.
 
@@ -1236,7 +1430,52 @@ def i18n_script_tag(
     call ``configure(...)`` first.
     """
     return _require_global("i18n_script_tag").i18n_script_tag(
-        client_key, profile, base_url=base_url
+        client_key, profile, base_url=base_url, hide_until_ready=hide_until_ready
+    )
+
+
+def t(
+    key: str,
+    variables: Optional[Mapping[str, Any]] = None,
+    *,
+    profile: Optional[str] = None,
+    **kw: Any,
+) -> str:
+    """Translate ``key`` server-side: ``shipeasy.t("cart.count", count=3)``.
+
+    Variables as a mapping and/or keywords; ``profile`` defaults to what
+    ``configure()`` set. Plurals via ``key.<category>`` suffix keys or ICU
+    ``{count, plural, …}`` blocks. Returns the key when the string is missing
+    (and verbatim under ``configure_for_testing``). Never raises once
+    configured — delegates to the configured global engine.
+    """
+    return _require_global("t").t(key, variables, profile=profile, **kw)
+
+
+def i18n_locale(profile: Optional[str] = None) -> str:
+    """BCP 47 locale for ``profile`` (default: configured): the published
+    blob's ``locale``, else the profile's language (``ru`` for ``ru:prod``),
+    else ``en``."""
+    return _require_global("i18n_locale").i18n_locale(profile)
+
+
+def i18n_format(profile: Optional[str] = None) -> I18nFormat:
+    """Formatters bound to :func:`i18n_locale` — ``.date`` / ``.time`` /
+    ``.number`` / ``.currency`` / ``.list`` / ``.relative``. Never raise."""
+    return _require_global("i18n_format").i18n_format(profile)
+
+
+def i18n_inline_data(profile: Optional[str] = None) -> str:
+    """``<script id="i18n-data" type="application/json">`` with the profile's
+    strings, for first-paint translations without a round-trip ("" when
+    unavailable)."""
+    return _require_global("i18n_inline_data").i18n_inline_data(profile)
+
+
+def i18n_head_tags(profile: Optional[str] = None, *, hide_until_ready: bool = False) -> str:
+    """Inline data + loader tag for ``<head>``, both carrying the same profile."""
+    return _require_global("i18n_head_tags").i18n_head_tags(
+        profile, hide_until_ready=hide_until_ready
     )
 
 

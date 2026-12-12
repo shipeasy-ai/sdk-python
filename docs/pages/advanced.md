@@ -115,7 +115,9 @@ for that one tag:
 
 | Helper | Signature | Defaults |
 | --- | --- | --- |
-| `shipeasy.i18n_script_tag` | `(client_key=None, profile=None, *, base_url=None)` | `client_key`, `profile`, `cdn_base_url` |
+| `shipeasy.i18n_script_tag` | `(client_key=None, profile=None, *, base_url=None, hide_until_ready=False)` | `client_key`, `profile`, `cdn_base_url` |
+| `shipeasy.i18n_head_tags` | `(profile=None, *, hide_until_ready=False)` | `profile` (inline strings + loader, same profile) |
+| `shipeasy.i18n_inline_data` | `(profile=None)` | `profile` |
 | `shipeasy.bootstrap_script_tag` | `(user=None, *, anon_id=None, i18n_profile=None, base_url=None)` | anonymous request, no anon id, `profile`, `cdn_base_url` |
 | `shipeasy.devtools_script_tag` | `(project_id=None, *, client_key=None, base_url=None, defer=True)` | `project_id`, `client_key`, `cdn_base_url` |
 
