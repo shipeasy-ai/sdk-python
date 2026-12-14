@@ -4,10 +4,11 @@
 1. Suffix keys — with a numeric ``count``, ``t("q.count", count=5)`` looks up
    ``q.count.<category>`` (zero/one/two/few/many/other), then ``q.count.other``,
    then ``q.count``.
-2. ICU blocks in a value — ``{count, plural, =0 {…} one {# …} other {# …}}``;
-   ``#`` is the count and an exact ``=N`` branch wins over the category.
+2. ICU blocks in a value — ``{count, plural, =0 {…} one {# …} other {# …}}``
+   and ``{n, selectordinal, …}`` — rendered by ``_i18n_message`` with the
+   category this module picks (:func:`category` / :func:`ordinal_category`).
 
-The CLDR cardinal rules are inlined below — a straight port of sdk-ruby's RULES
+The CLDR cardinal and ordinal rules are inlined below — a straight port of sdk-ruby's RULES
 table — rather than read from ``babel``: plurals decide WHICH string a user
 reads, so they must work without the optional extra and must pick the same form
 every other Shipeasy SDK picks for the same locale. Any locale not in the table
@@ -109,6 +110,79 @@ RULES: Dict[str, _Rule] = {
 }
 
 
+# ---- ordinal (selectordinal) rules -------------------------------------------
+# CLDR ordinals.xml, for every language the cardinal table covers. Ordinal rules
+# test the whole value (``n = 1``), so a fraction is always "other".
+
+
+def _ord_en(_n: Any, i: int, is_int: bool) -> str:
+    if not is_int:
+        return "other"
+    m10, m100 = i % 10, i % 100
+    if m10 == 1 and m100 != 11:
+        return "one"
+    if m10 == 2 and m100 != 12:
+        return "two"
+    if m10 == 3 and m100 != 13:
+        return "few"
+    return "other"
+
+
+def _ord_one_is_1(_n: Any, i: int, is_int: bool) -> str:
+    # fr, ms, vi: 1er / 2e.
+    return "one" if is_int and i == 1 else "other"
+
+
+def _ord_sv(_n: Any, i: int, is_int: bool) -> str:
+    m10, m100 = i % 10, i % 100
+    return "one" if is_int and m10 in (1, 2) and m100 not in (11, 12) else "other"
+
+
+def _ord_hu(_n: Any, i: int, is_int: bool) -> str:
+    return "one" if is_int and i in (1, 5) else "other"
+
+
+def _ord_it(_n: Any, i: int, is_int: bool) -> str:
+    return "many" if is_int and i in (11, 8, 80, 800) else "other"
+
+
+def _ord_ca(_n: Any, i: int, is_int: bool) -> str:
+    if not is_int:
+        return "other"
+    if i in (1, 3):
+        return "one"
+    if i == 2:
+        return "two"
+    if i == 4:
+        return "few"
+    return "other"
+
+
+def _ord_uk(_n: Any, i: int, is_int: bool) -> str:
+    return "few" if is_int and i % 10 == 3 and i % 100 != 13 else "other"
+
+
+def _ord_be(_n: Any, i: int, is_int: bool) -> str:
+    return "few" if is_int and i % 10 in (2, 3) and i % 100 not in (12, 13) else "other"
+
+
+ORDINAL_RULES: Dict[str, _Rule] = {
+    # Every cardinal-table language is listed; the ones not named here are
+    # other-only in CLDR (de, ru, pl, ja, …).
+    **{lang: _other for lang in RULES},
+    "en": _ord_en,
+    "fr": _ord_one_is_1,
+    "ms": _ord_one_is_1,
+    "vi": _ord_one_is_1,
+    "sv": _ord_sv,
+    "hu": _ord_hu,
+    "it": _ord_it,
+    "ca": _ord_ca,
+    "uk": _ord_uk,
+    "be": _ord_be,
+}
+
+
 def _is_number(v: Any) -> bool:
     # bool is an int subclass in Python, but `count=True` is not a count (Ruby's
     # `true.is_a?(Numeric)` is false too).
@@ -120,15 +194,26 @@ def _is_number(v: Any) -> bool:
         return False
 
 
-def category(locale: Any, n: Any) -> str:
-    """CLDR cardinal category of ``n`` for ``locale`` (``"ru"``, ``"pt-BR"``,
-    ``"ru:prod"`` — anything before the first ``:``/``_``/``-`` is the
-    language). Unknown locales use the English rule."""
+def _select(table: Dict[str, _Rule], default: _Rule, locale: Any, n: Any) -> str:
     lang = re.split(r"[:_\-]", str(locale or ""))[0].lower()
     a = abs(n)
     i = int(math.floor(a))
     is_int = isinstance(n, int) or a == i
-    return RULES.get(lang, _one_other)(a, i, is_int)
+    return table.get(lang, default)(a, i, is_int)
+
+
+def category(locale: Any, n: Any) -> str:
+    """CLDR cardinal category of ``n`` for ``locale`` (``"ru"``, ``"pt-BR"``,
+    ``"ru:prod"`` — anything before the first ``:``/``_``/``-`` is the
+    language). Unknown locales use the English rule."""
+    return _select(RULES, _one_other, locale, n)
+
+
+def ordinal_category(locale: Any, n: Any) -> str:
+    """CLDR ordinal category of ``n`` for ``locale`` (``selectordinal``): en
+    one/two/few/other (1st 2nd 3rd 4th), fr one/other (1er 2e), most languages
+    other only. Unknown locales use the English rule."""
+    return _select(ORDINAL_RULES, _ord_en, locale, n)
 
 
 def count_of(variables: Optional[Mapping[str, Any]]) -> Optional[Any]:
@@ -149,95 +234,3 @@ def candidate_keys(key: str, variables: Optional[Mapping[str, Any]], locale: Any
     if cat == "other":
         return [f"{key}.other", key]
     return [f"{key}.{cat}", f"{key}.other", key]
-
-
-def fmt_num(v: Any) -> str:
-    """``3.0`` → ``"3"``; everything else as Python prints it."""
-    if isinstance(v, float) and v == math.floor(v):
-        return str(int(v))
-    return str(v)
-
-
-# ASCII \w, like Ruby's regex default — a variable name is an identifier.
-_HEAD = re.compile(r"\{\s*(\w+)\s*,\s*plural\s*,", re.ASCII)
-
-
-def _balanced_end(s: str, open_idx: int) -> Optional[int]:
-    """Index just past the ``}`` closing the ``{`` at ``open_idx``, or None."""
-    depth = 0
-    for i in range(open_idx, len(s)):
-        ch = s[i]
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return i + 1
-    return None
-
-
-def _parse_branches(spec: str) -> Optional[Dict[str, str]]:
-    branches: Dict[str, str] = {}
-    i = 0
-    n = len(spec)
-    while True:
-        while i < n and spec[i].isspace():
-            i += 1
-        if i >= n:
-            break
-        sel_start = i
-        while i < n and spec[i] != "{" and not spec[i].isspace():
-            i += 1
-        selector = spec[sel_start:i]
-        while i < n and spec[i].isspace():
-            i += 1
-        if not selector or i >= n or spec[i] != "{":
-            return None
-        close = _balanced_end(spec, i)
-        if close is None:
-            return None
-        branches[selector] = spec[i + 1 : close - 1]
-        i = close
-    return branches
-
-
-def format_plural(text: Any, variables: Optional[Mapping[str, Any]], locale: Any) -> Any:
-    """Expand ICU plural blocks in ``text``. Malformed blocks or a non-numeric
-    variable leave the text verbatim."""
-    if not isinstance(text, str) or "plural" not in text:
-        return text
-    variables = variables or {}
-    out: List[str] = []
-    last = 0
-    pos = 0
-    while True:
-        m = _HEAD.search(text, pos)
-        if m is None:
-            break
-        start = m.start()
-        pos = m.end()
-        block_end = _balanced_end(text, start)
-        try:
-            v = variables.get(m.group(1))
-        except Exception:  # noqa: BLE001
-            v = None
-        if block_end is None or not _is_number(v):
-            continue
-        branches = _parse_branches(text[m.end() : block_end - 1])
-        if branches is None:
-            continue
-        # Explicit None checks: an empty branch (`=0 {}`) is a real choice.
-        chosen = branches.get(f"={fmt_num(v)}")
-        if chosen is None:
-            chosen = branches.get(category(locale, v))
-        if chosen is None:
-            chosen = branches.get("other")
-        if chosen is None:
-            continue
-        out.append(text[last:start])
-        out.append(format_plural(chosen, variables, locale).replace("#", fmt_num(v)))
-        last = pos = block_end
-    if last == 0:
-        return text
-    out.append(text[last:])
-    return "".join(out)

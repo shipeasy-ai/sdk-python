@@ -201,6 +201,9 @@ separate i18n init:
 shipeasy.t("checkout.cta", "Buy now")             # missing key/profile -> fallback (else the key)
 shipeasy.t("email.subject", "Hi {{name}}", name=u.name)  # fallback gets the same vars + plurals
 shipeasy.t("cart.count", count=3, profile="ru:prod")  # CLDR plurals: key.one/.few/.many/.other, ICU blocks
+shipeasy.t("reply", "{g, select, female {She} other {They}} replied", g=g)  # ICU select
+# ICU also: {name}, {n, number[, integer|percent]}, {d, date|time[, style]}, {n, plural, offset:1 =0 {…} …},
+# {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}. Same output as sdk-ts and the CDN loader
 f = shipeasy.i18n_format("ru:prod")               # bound to shipeasy.i18n_locale("ru:prod") -> "ru"
 f.date(dt); f.time(dt); f.number(1234.5); f.currency(10, "EUR"); f.list(["a", "b"]); f.relative(-1, "day")
 head = shipeasy.i18n_head_tags(profile="ru:prod") # inline strings + loader, same profile
@@ -211,6 +214,7 @@ head = shipeasy.i18n_head_tags(profile="ru:prod") # inline strings + loader, sam
   the key verbatim.
 - Formatters need `pip install "shipeasy[i18n]"` (Babel) for locale data,
   otherwise render locale-neutral; they never raise (bad date → `"Invalid Date"`).
-  Numeric dates are POSIX seconds.
+  Numeric dates are POSIX seconds in `i18n_format()`, epoch milliseconds in a
+  `t()` message's `{d, date}`. A missing variable leaves its ICU argument verbatim.
 
 → More: `pages/i18n.md` · snippets `snippets/i18n/setup.md`, `snippets/i18n/render.md`.

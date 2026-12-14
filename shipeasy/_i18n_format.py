@@ -23,7 +23,7 @@ import datetime as _dt
 import functools
 import math
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterable, Optional, Tuple, Union
 
 from . import _logging as _log
@@ -197,6 +197,19 @@ def _neutral_relative(amount: float, unit: str, numeric: str) -> str:
     return f"in {shown} {label}"
 
 
+def _round_half_up(value: Any, places: int) -> Optional[Decimal]:
+    """``value`` rounded to ``places`` decimals, halves away from zero (Intl's
+    default ``halfExpand``; babel rounds half-even). None for a non-number."""
+    n = _num(value)
+    if n is None:
+        return None
+    try:
+        d = n if isinstance(n, Decimal) else Decimal(str(n))
+        return d.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    except Exception:  # noqa: BLE001 — InvalidOperation on a huge exponent
+        return None
+
+
 def _js_round(x: float) -> int:
     # Math.round: halves go toward +infinity (-2.5 → -2), unlike Python's round().
     return int(math.floor(x + 0.5))
@@ -275,6 +288,28 @@ class I18nFormat:
         except Exception as e:  # noqa: BLE001
             _log.debug("i18n_format.number fell back: %s", e)
         return _neutral_number(n)
+
+    def _integer(self, value: Any) -> str:
+        """:meth:`number` with no fraction, rounding halves away from zero like
+        ``Intl.NumberFormat`` (``1234.5`` → ``1,235``) — backs ICU
+        ``{n, number, integer}``."""
+        r = _round_half_up(value, 0)
+        return "NaN" if r is None else self.number(int(r))
+
+    def _percent(self, value: Any) -> str:
+        """``0.25`` → ``25%`` (``25 %`` de) — backs ICU
+        ``{n, number, percent}``. No fraction, halves away from zero, like
+        ``Intl.NumberFormat({style: "percent"})``."""
+        r = _round_half_up(value, 2)  # 0.255 → 0.26 → 26%
+        if r is None:
+            return "NaN"
+        try:
+            bl = self._bl()
+            if bl is not None:
+                return _bnumbers.format_percent(r, locale=bl)
+        except Exception as e:  # noqa: BLE001
+            _log.debug("i18n_format.percent fell back: %s", e)
+        return _neutral_number(r * 100) + "%"
 
     def currency(self, value: Any, currency: str, format: Optional[str] = None) -> str:
         """A money amount in ISO 4217 ``currency`` (``10,00 €`` ru, ``€10.00``

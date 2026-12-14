@@ -26,7 +26,7 @@ from ._bootstrap import (
     render_i18n_tag,
 )
 from ._i18n_format import I18nFormat, locale_from_profile
-from . import _i18n_plurals
+from . import _i18n_message, _i18n_plurals
 from ._sticky import StickyBucketStore, InMemoryStickyStore, StickyEntry
 from ._detail import (
     FlagDetail,
@@ -893,9 +893,13 @@ class Engine:
 
         Variables come as a mapping, keywords, or both (``t("q.count",
         count=5)``). A mapping in the ``fallback`` position is taken as the
-        variables, so ``t("k", {"count": 2})`` keeps working. ``{{var}}``
-        placeholders are interpolated, then ICU ``{count, plural, …}`` blocks
-        expanded; a numeric ``count`` picks ``key.<category>`` (CLDR:
+        variables, so ``t("k", {"count": 2})`` keeps working. Values and
+        fallbacks are ICU messages (the subset every Shipeasy renderer shares):
+        ``{{var}}`` / ``{var}``, ``{n, number[, integer|percent]}``,
+        ``{d, date|time[, short|medium|long|full]}``, ``{n, plural, …}`` (with
+        ``offset:k`` / ``=N``), ``{n, selectordinal, …}`` and
+        ``{g, select, …}``; a missing variable leaves its argument verbatim.
+        A numeric ``count`` picks ``key.<category>`` (CLDR:
         zero/one/two/few/many/other), then ``key.other``, then ``key``.
         Test/offline mode returns the key verbatim so assertions see stable
         data. Never raises.
@@ -923,10 +927,7 @@ class Engine:
                         break
             if value is None:
                 value = fallback if fallback is not None else key
-            value = str(value)
-            for k, v in vars_.items():
-                value = value.replace("{{%s}}" % k, "" if v is None else str(v))
-            return _i18n_plurals.format_plural(value, vars_, locale)
+            return _i18n_message.format_message(value, vars_, locale)
         except Exception as e:  # noqa: BLE001
             _log.warn("i18n: t(%r) failed: %s", key, e)
             return fallback if isinstance(fallback, str) else key
@@ -1466,7 +1467,9 @@ def t(
     variables and plural rules; with no fallback, the key. Variables as a
     mapping and/or keywords; a mapping in the ``fallback`` position is taken as
     the variables. ``profile`` defaults to what ``configure()`` set. Plurals via
-    ``key.<category>`` suffix keys or ICU ``{count, plural, …}`` blocks. Returns
+    ``key.<category>`` suffix keys or ICU ``{count, plural, …}`` blocks; ICU
+    ``select`` / ``selectordinal`` / ``number`` / ``date`` / ``time`` and
+    ``{name}`` work in values and fallbacks alike. Returns
     the key verbatim under ``configure_for_testing``. Never raises once
     configured — delegates to the configured global engine.
     """

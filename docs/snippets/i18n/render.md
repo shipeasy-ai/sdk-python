@@ -27,6 +27,20 @@ import shipeasy
 label = shipeasy.t("cart.count", count=3, profile="{{PROFILE}}")
 ```
 
+### ICU messages
+
+```python
+import shipeasy
+
+# Values and fallbacks are ICU messages: {name}, {n, number[, integer|percent]},
+# {d, date|time[, short|medium|long|full]} (datetime, date, epoch ms or ISO string),
+# {n, plural, ...}, {n, selectordinal, ...}, {g, select, ... other {...}}.
+# A missing variable leaves its argument verbatim.
+reply = shipeasy.t("reply", "{gender, select, female {She} other {They}} replied", gender=gender)
+rank = shipeasy.t("rank", "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}", n=rank)
+due = shipeasy.t("due", "Due {d, date}", d=task.due_at, profile="{{PROFILE}}")
+```
+
 ### Format dates, numbers, money, lists
 
 ```python

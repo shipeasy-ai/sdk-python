@@ -28,7 +28,7 @@ jobs:
 
       - name: Run tests
         run: |
-          pip install pytest -e .
+          pip install pytest -e ".[i18n]"
           pytest -q
 
       - name: Read package version

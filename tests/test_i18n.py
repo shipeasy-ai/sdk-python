@@ -18,6 +18,7 @@ import shipeasy
 from shipeasy import Engine, I18nFormat
 from shipeasy import _client as client_mod
 from shipeasy import _i18n_format as fmt_mod
+from shipeasy import _i18n_message as msg
 from shipeasy import _i18n_plurals as plurals
 
 
@@ -77,8 +78,9 @@ def test_falls_back_to_key_other_then_bare_key_ignores_non_numeric_count():
     assert e.t("a", count=1) == "1 things"
     assert e.t("b", count=2) == "2 b"
     assert e.t("b", count="2") == "2 b"
-    # bool is an int subclass in Python, but not a count
-    assert e.t("b", count=True) == "True b"
+    # bool is an int subclass in Python, but not a count; it prints the way
+    # every other Shipeasy renderer prints it
+    assert e.t("b", count=True) == "true b"
 
 
 def test_expands_icu_plural_blocks_with_the_locale_rule():
@@ -92,10 +94,10 @@ def test_expands_icu_plural_blocks_with_the_locale_rule():
 
 
 def test_leaves_malformed_blocks_and_missing_variables_verbatim():
-    assert plurals.format_plural("{n, plural, one {x}", {"n": 1}, "en") == "{n, plural, one {x}"
-    assert plurals.format_plural("{n, plural, one {x} other {y}}", {}, "en") == "{n, plural, one {x} other {y}}"
+    assert msg.format_message("{n, plural, one {x}", {"n": 1}, "en") == "{n, plural, one {x}"
+    assert msg.format_message("{n, plural, one {x} other {y}}", {}, "en") == "{n, plural, one {x} other {y}}"
     assert (
-        plurals.format_plural(
+        msg.format_message(
             "{n, plural, one {a {m, plural, one {# m} other {# ms}}} other {# n}}", {"n": 1, "m": 3}, "en"
         )
         == "a 3 ms"
@@ -115,7 +117,7 @@ def test_covers_other_locale_families():
 
 
 def test_empty_branch_is_a_real_choice():
-    assert plurals.format_plural("x{n, plural, =0 {} other {#}}y", {"n": 0}, "en") == "xy"
+    assert msg.format_message("x{n, plural, =0 {} other {#}}y", {"n": 0}, "en") == "xy"
 
 
 # ---- t() ---------------------------------------------------------------------

@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.32.0 (2026-12-13)
+
+### `t()` renders ICU select, selectordinal, number and date (sdk-ts 9.8.0 parity)
+
+`t()` rendered `{{name}}` and ICU plural only, so copy migrated from
+react-intl / FormatJS / Lingui showed raw `{gender, select, …}`. Values and
+fallbacks now go through one formatter (`shipeasy/_i18n_message.py`, a port of
+sdk-ts's `i18n-message.ts`) covering the ICU subset every Shipeasy renderer
+shares:
+
+- `{name}`, `{n, number}` (styles `integer`, `percent`), `{d, date}` /
+  `{d, time}` (styles `short` / `medium` / `long` / `full`; a `datetime`,
+  `date`, epoch milliseconds or ISO 8601 string), `{n, plural, …}` with
+  `offset:k` and `=N`, `{n, selectordinal, …}` (new CLDR ordinal rule table next
+  to the cardinal one) and `{g, select, …}`, nested. `#` is the innermost
+  plural's number minus its offset, locale-formatted (`1,200` / `1.200`).
+- Numbers and dates go through the existing `I18nFormat` (Babel with the
+  `[i18n]` extra; locale-neutral without it). No new dependency.
+- The old plural-only expansion (`_i18n_plurals.format_plural`) is gone; suffix
+  keys (`key.one` / `key.few` / …) work as before.
+- Behaviour changes, for parity with sdk-ts and the CDN loader: a `None`
+  variable now leaves `{{name}}` verbatim instead of rendering an empty string;
+  variable values are never re-parsed as messages; `True` / `3.0` print as
+  `true` / `3`.
+
+Golden vectors vendored byte-for-byte from the shipeasy monorepo
+(`packages/core/src/i18n/__fixtures__/message-vectors.json` →
+`tests/fixtures/i18n-message-vectors.json`) pin this renderer to sdk-ts and the
+CDN loader; all 64 pass. The publish workflow now installs the `[i18n]` extra so
+the release gate runs them.
+
 ## 0.31.0 (2026-12-12)
 
 ### Server-side i18n: `t()`, locale, formatters, head tags (shipeasy ops #743 / #744 / #740 parity)
