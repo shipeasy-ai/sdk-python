@@ -255,6 +255,7 @@ def test_anon_id_middleware_sets_cookie_on_minted_id():
 
     class FakeRequest:
         COOKIES: dict = {}
+        META: dict = {}
 
         def is_secure(self):
             return True
@@ -281,6 +282,7 @@ def test_anon_id_middleware_reuses_valid_cookie():
 
     class FakeRequest:
         COOKIES = {_anon_id.COOKIE: "stable-1"}
+        META: dict = {}
 
         def is_secure(self):
             return False
