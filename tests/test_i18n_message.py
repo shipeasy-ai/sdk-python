@@ -158,7 +158,7 @@ def _configure(locale, strings):
         is_network_enabled=True, disable_telemetry=True, disable_internal_error_reporting=True,
     )
     blob = {"locale": locale, "strings": strings}
-    shipeasy.get_global_engine()._fetch_i18n_labels = lambda profile: blob
+    shipeasy.get_global_engine()._features["i18n"]._fetch_labels = lambda profile: blob
 
 
 def test_t_renders_select_and_date_from_a_published_value():
@@ -186,7 +186,7 @@ def test_t_missing_variable_stays_verbatim_and_values_are_not_parsed():
 def test_t_suffix_keys_still_pick_the_form_then_format_it():
     pytest.importorskip("babel")
     e = _engine()
-    e._fetch_i18n_labels = lambda profile: {
+    e._features["i18n"]._fetch_labels = lambda profile: {
         "locale": "de",
         "strings": {"files.one": "# Datei", "files.other": "{count, number} Dateien"},
     }

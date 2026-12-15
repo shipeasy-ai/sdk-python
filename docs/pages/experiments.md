@@ -5,6 +5,8 @@ the bound `shipeasy.Client(user)`** — read the assignment (the first `get()`
 logs exposure) and track the conversion, all on the same handle, with no user
 argument.
 
+> **Modules:** `shipeasy.experiments` for `universe(name).assign()`, `shipeasy.events` for `track`. Experiments never needs `shipeasy.flags`. See [modules](modules.md).
+
 ## Universes, not experiment names
 
 A **universe is a mutual-exclusion pool**: a unit is enrolled in **at most one**

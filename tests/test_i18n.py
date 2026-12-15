@@ -16,7 +16,7 @@ import pytest
 
 import shipeasy
 from shipeasy import Engine, I18nFormat
-from shipeasy import _client as client_mod
+from shipeasy import _i18n as client_mod
 from shipeasy import _i18n_format as fmt_mod
 from shipeasy import _i18n_message as msg
 from shipeasy import _i18n_plurals as plurals
@@ -46,7 +46,7 @@ def _stub_labels(engine, locale, strings):
     blob = {"strings": strings}
     if locale is not None:
         blob["locale"] = locale
-    engine._fetch_i18n_labels = lambda profile: blob  # type: ignore[method-assign]
+    engine._features["i18n"]._fetch_labels = lambda profile: blob  # type: ignore[method-assign]
     return blob
 
 
@@ -134,7 +134,7 @@ def test_t_interpolates_and_missing_key_returns_key():
 
 def test_t_returns_key_when_blob_unavailable():
     e = _engine()
-    e._fetch_i18n_labels = lambda profile: None
+    e._features["i18n"]._fetch_labels = lambda profile: None
     assert e.t("checkout.cta", name="Sam") == "checkout.cta"
 
 
@@ -145,7 +145,7 @@ def test_t_in_test_mode_returns_key_verbatim_without_fetching():
     def boom(profile):  # pragma: no cover - must not be called
         raise AssertionError("fetched in test mode")
 
-    engine._fetch_i18n_labels = boom
+    engine._features["i18n"]._fetch_labels = boom
     assert shipeasy.t("checkout.cta", {"name": "Sam"}) == "checkout.cta"
     assert shipeasy.i18n_inline_data() == ""
 
@@ -176,7 +176,7 @@ def test_missing_key_renders_fallback_with_variables_and_plurals():
 
 def test_unfetchable_profile_renders_fallback():
     e = _engine()
-    e._fetch_i18n_labels = lambda profile: None
+    e._features["i18n"]._fetch_labels = lambda profile: None
     assert e.t("email.subject", "Welcome, {{name}}", name="Sam") == "Welcome, Sam"
     assert e.t("q", "{count, plural, one {# item} other {# items}}", count=1, profile="ru:prod") == "1 item"
     assert e.t("email.subject") == "email.subject"
@@ -201,14 +201,14 @@ def test_module_level_t_passes_fallback(monkeypatch):
         "sdk_server_x", init=False, client_key="sdk_client_abc",
         is_network_enabled=True, disable_telemetry=True, disable_internal_error_reporting=True,
     )
-    shipeasy.get_global_engine()._fetch_i18n_labels = lambda p: None
+    shipeasy.get_global_engine()._features["i18n"]._fetch_labels = lambda p: None
     assert shipeasy.t("k", "Hi {{n}}", n=1) == "Hi 1"
     assert shipeasy.t("k", {"n": 1}) == "k"
 
 
 def test_t_never_raises():
     e = _engine()
-    e._fetch_i18n_labels = lambda profile: {"strings": "not a dict"}
+    e._features["i18n"]._fetch_labels = lambda profile: {"strings": "not a dict"}
     assert e.t("k") == "k"
 
 
@@ -268,7 +268,7 @@ def test_cache_per_profile_with_ttl(monkeypatch):
         calls.append(profile)
         return {"strings": {"k": f"{profile}#{len(calls)}"}}
 
-    e._fetch_i18n_labels = fetch
+    e._features["i18n"]._fetch_labels = fetch
     assert e.t("k") == "en:prod#1"
     assert e.t("k") == "en:prod#1"
     assert e.t("k", profile="ru:prod") == "ru:prod#2"
@@ -281,10 +281,10 @@ def test_failed_refetch_keeps_stale_blob(monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(client_mod.time, "monotonic", lambda: clock[0])
     e = _engine(i18n_cache_ttl=60)
-    e._fetch_i18n_labels = lambda p: {"strings": {"k": "v1"}}
+    e._features["i18n"]._fetch_labels = lambda p: {"strings": {"k": "v1"}}
     assert e.t("k") == "v1"
     clock[0] += 61
-    e._fetch_i18n_labels = lambda p: None
+    e._features["i18n"]._fetch_labels = lambda p: None
     assert e.t("k") == "v1"
 
 
@@ -308,7 +308,7 @@ def test_i18n_locale_prefers_blob_then_profile_then_en():
     _stub_labels(e, "pt-BR", {})
     assert e.i18n_locale("pt:prod") == "pt-BR"
     e2 = _engine()
-    e2._fetch_i18n_labels = lambda p: None
+    e2._features["i18n"]._fetch_labels = lambda p: None
     assert e2.i18n_locale("ru:prod") == "ru"
     assert e2.i18n_locale("marketing") == "en"
     assert e2.i18n_locale() == "en"
@@ -352,7 +352,7 @@ def test_inline_data_escapes_script_breakout():
 
 def test_inline_data_empty_without_blob():
     e = _engine()
-    e._fetch_i18n_labels = lambda p: None
+    e._features["i18n"]._fetch_labels = lambda p: None
     assert e.i18n_inline_data() == ""
 
 
@@ -376,7 +376,7 @@ def test_head_tags_carry_the_same_profile_on_both_halves():
         fetched.append(profile)
         return {"strings": {"greeting": "Привет"}}
 
-    e._fetch_i18n_labels = fetch
+    e._features["i18n"]._fetch_labels = fetch
     head = e.i18n_head_tags("ru:prod") + '\n<script src="/bootstrap.js"></script>'
     assert fetched == ["ru:prod"]
     assert 'data-profile="ru:prod"' in head

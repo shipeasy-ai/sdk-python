@@ -4,6 +4,8 @@ The Python SDK ships the `see()` structured-error surface. It reports a **caught
 handled** error (or a non-exception "violation") to Shipeasy as a fire-and-forget
 event — without re-raising. Reporting must never raise into your code.
 
+> **Module:** `shipeasy.errors` (`from shipeasy.errors import see`) — fetches nothing; an errors-only app makes no flag or experiment request. See [modules](modules.md).
+
 ## Reporting a handled exception
 
 `see(problem)` returns a chainable builder. The terminal is `.to(outcome)` — it

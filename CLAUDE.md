@@ -25,6 +25,24 @@ Plus the package-level helpers that let users avoid the heavyweight object:
 i18n helpers (`t`, `i18n_locale`, `i18n_format`, `i18n_inline_data`,
 `i18n_head_tags`), and the `see()` family.
 
+## Modules
+
+The SDK is **modular** (cross-SDK rule, monorepo `.claude/skills/sdk-design`):
+`shipeasy.core` + one entry per module (`shipeasy.flags`, `experiments`,
+`events`, `errors`, `i18n`, `bug_reports`) and ONE `configure(...,
+modules=[flags, errors])` call; `import shipeasy` stays the full barrel
+(`shipeasy/__init__.py` resolves its names lazily from `_barrel.py`, so it must
+never import a module eagerly). Core (`_client.py`, `_modules.py`,
+`_see_core.py`, `_assignment.py`, `_detail.py`, `middleware.py`, …) holds no
+feature logic: each module's engine half lives in its private file (`_flags`,
+`_experiments`, `_events`, `_see`, `_i18n`; flags + experiments share
+`_rules`), registered by its entry file, and `Engine` / `Client` delegate to it
+by name. A new feature method goes in its module's file, never in core, and
+its `Engine` / `Client` / package-level door returns the not-ready default when
+the module is absent (test helpers raise). `tests/test_module_isolation.py`
+proves isolation per module in a fresh interpreter — extend its `MODULE_CODE`
+map when you add a module or a file.
+
 **The `Engine` class is an internal detail. Do NOT document it.** It stays public
 for advanced/back-compat use, but no page, snippet, skill, or the README should
 tell a user to construct or call an `Engine`. New user-facing capability that

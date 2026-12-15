@@ -158,3 +158,20 @@ shipeasy.configure_for_offline(
 
 Both helpers take the same `attributes` transform as `configure()`, so your
 user-object mapping is exercised in tests exactly as in production.
+
+## Modules
+
+`configure_for_testing` and `configure_for_offline` take the same `modules=`
+list as `configure`. Omitted, they start every module whose entry you imported
+(all six under `import shipeasy`). Seeding an override whose module is not
+started — `flags=` without `shipeasy.flags`, `experiments=` without
+`shipeasy.experiments` — raises `RuntimeError`, as do `override_flag` /
+`override_config` / `override_experiment`: a silently ignored override hides a
+broken test. See [modules](modules.md).
+
+```python
+from shipeasy.core import configure_for_testing, Client
+from shipeasy import flags
+
+configure_for_testing(modules=[flags], flags={"new_checkout": True})
+```

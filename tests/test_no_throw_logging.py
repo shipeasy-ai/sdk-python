@@ -44,7 +44,7 @@ def test_assign_never_raises_on_internal_error(monkeypatch):
     """An unexpected internal error inside the assignment pipeline is swallowed
     and a safe not-enrolled ``Assignment`` is returned — ``assign()`` never
     raises."""
-    from shipeasy import _client as client_mod
+    from shipeasy import _experiments as experiments_mod
 
     engine = Engine.for_testing()
     engine._exps_blob = {"experiments": {}, "universes": {}}
@@ -52,7 +52,7 @@ def test_assign_never_raises_on_internal_error(monkeypatch):
     def blow_up(*_a, **_k):
         raise RuntimeError("classify blew up")
 
-    monkeypatch.setattr(client_mod, "classify_experiment", blow_up)
+    monkeypatch.setattr(experiments_mod, "classify_experiment", blow_up)
     # Seed a running exp so the (patched) classify path is reached.
     engine._exps_blob = {
         "experiments": {"exp": {"universe": "u", "status": "running", "salt": "s", "groups": []}},
@@ -73,7 +73,7 @@ def test_engine_runtime_never_raises_on_unexpected_internal_error(monkeypatch):
         raise RuntimeError("unexpected")
 
     # Break the inner implementation so the outer defensive catch is exercised.
-    monkeypatch.setattr(engine, "_get_flag_detail", blow_up)
+    monkeypatch.setattr(engine._features["flags"], "_get_flag_detail", blow_up)
     assert engine.get_flag("whatever", {"user_id": "u1"}, default=True) is True
 
 

@@ -80,6 +80,7 @@ Constructing `Client(user)` before `configure()` raises `RuntimeError`.
 | [Overview](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/overview.md) | The `configure()` + `Client(user)` model. |
 | [Installation](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/installation.md) | Install, frameworks (Django / Flask / FastAPI), `configure()` wiring. |
 | [Configuration](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/configuration.md) | Keys, `attributes`, one-shot vs poll, every option. |
+| [Modules](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/modules.md) | Load only what you use: `shipeasy.core` + `modules=[flags, errors]`. |
 | [Feature flags](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/flags.md) | `get_flag`, `get_flag_detail`, defaults. |
 | [Dynamic configs](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/configs.md) | `get_config`, typed decode, defaults. |
 | [Kill switches](https://github.com/shipeasy-ai/sdk-python/blob/main/docs/pages/killswitches.md) | `get_killswitch`, named switches. |

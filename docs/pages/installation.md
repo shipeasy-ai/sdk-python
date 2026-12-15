@@ -30,6 +30,27 @@ import shipeasy
 from shipeasy import Client, configure, configure_for_testing
 ```
 
+### Load only the modules you use
+
+The package is one core plus six modules — flags, experiments, events, errors,
+i18n and bug reports. `import shipeasy` exposes all of them and
+`shipeasy.configure()` starts all of them. To load only what you use, import
+`shipeasy.core` plus the module entries and list them in `configure`:
+
+```python
+import os
+
+from shipeasy.core import configure, Client
+from shipeasy import flags, errors
+
+configure(api_key=os.environ["SHIPEASY_SERVER_KEY"], modules=[flags, errors])
+```
+
+Nothing from the other modules (or the packages they need) is imported, and the
+SDK fetches only what the listed modules use. A call into a module you did not
+configure warns once and returns its default — it never raises. See
+[modules](modules.md).
+
 ### Optional extras
 
 The OpenFeature provider needs the `openfeature-sdk` package, shipped as an
@@ -51,6 +72,14 @@ extra. See [i18n](i18n.md):
 pip install "shipeasy[i18n]"
 ```
 
+Public bug / feature intake (`shipeasy.bug_reports`) runs on the Admin API
+client's dependencies — install them only if you file tickets. See
+[modules](modules.md#bug-and-feature-intake):
+
+```bash
+pip install "shipeasy[bug-reports]"      # same packages as shipeasy[admin]
+```
+
 ## `configure()` — once per process
 
 Call `configure()` **once** at process start, then construct a cheap, user-bound
@@ -66,6 +95,7 @@ shipeasy.configure(
         "user_id": u.id, "country": u.country, "plan": u.plan,
     },
     init=True,                                       # one-shot fetch (default); see below
+    # modules=[flags, errors],                       # default: every module — see modules
     # plus any option below (poll, base_url, env, private_attributes, …)
 )
 ```

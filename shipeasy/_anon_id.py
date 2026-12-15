@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import uuid
 from contextvars import ContextVar
-from typing import Optional
+from typing import Any, Mapping, Optional
 
 COOKIE = "__se_anon_id"
 MAX_AGE = 31_536_000  # 1 year, in seconds
@@ -90,3 +90,18 @@ def build_set_cookie(value: str, secure: bool) -> str:
     if secure:
         parts.append("Secure")
     return "; ".join(parts)
+
+
+def with_anon_id(user: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Default ``anonymous_id`` to the request's ``__se_anon_id`` (set by the
+    middleware) when the caller passed no explicit unit. A caller-supplied
+    ``user_id``/``anonymous_id`` always wins; with no middleware this is a no-op.
+    """
+    if user.get("user_id") or user.get("anonymous_id"):
+        return user
+    anon = current()
+    if not anon:
+        return user
+    merged = dict(user)
+    merged["anonymous_id"] = anon
+    return merged

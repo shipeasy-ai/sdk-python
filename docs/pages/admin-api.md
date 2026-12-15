@@ -60,6 +60,10 @@ optional on the constructor — individual operations also accept an explicit
 Two dedicated endpoints, so there is no discriminator to set and no fields from
 the other kind in the request. Both accept just a `title`.
 
+> Only filing tickets? The `shipeasy.bug_reports` module wraps these two calls
+> with the client key from `configure()`: `bug_reports.create_bug(title=...)`.
+> See [modules](modules.md#bug-and-feature-intake).
+
 These two are the **public** intake, and they differ from the other six
 operations in three ways worth knowing before you call them:
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "shipeasy"
-version = "0.32.0"
+version = "0.33.0"
 description = "Shipeasy server SDK for Python — feature flags, configs, experiments, metrics."
 readme = "README.md"
 license = { text = "MIT" }
@@ -34,6 +34,16 @@ i18n = ["babel>=2.9"]
 # experiments, …). Off by default; the base SDK never imports `shipeasy.admin`.
 # Regenerate with `scripts/gen_admin.sh`. Install: pip install "shipeasy[admin]"
 admin = [
+  "urllib3>=2.1.0,<3.0.0",
+  "python-dateutil>=2.8.2",
+  "pydantic>=2.11",
+  "typing-extensions>=4.7.1",
+]
+
+# Public bug / feature intake (`shipeasy.bug_reports`) — a thin door to the
+# Admin API client's public intake, so it needs the same packages. Imported on
+# the first intake call only. Install: pip install "shipeasy[bug-reports]"
+bug-reports = [
   "urllib3>=2.1.0,<3.0.0",
   "python-dateutil>=2.8.2",
   "pydantic>=2.11",

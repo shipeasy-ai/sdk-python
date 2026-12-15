@@ -27,7 +27,7 @@ from typing import Callable
 
 from .. import _anon_id as anon_id
 from .. import _request_overrides as request_ov
-from .._see import clear_ambient_extras, set_correlation_id
+from .._see_core import clear_ambient_extras, set_correlation_id
 
 
 class AnonIdMiddleware:

@@ -1,6 +1,6 @@
 ---
 name: shipeasy-python
-description: Use Shipeasy (feature flags, configs, kill switches, A/B experiments, i18n) from Python. Covers configure() + Client(user), get_flag/get_config/universe(name).assign(), track, server-side i18n t()/i18n_format(), testing, OpenFeature.
+description: Use Shipeasy (feature flags, configs, kill switches, A/B experiments, i18n) from Python. Covers configure() + Client(user), modules (shipeasy.core + modules=[...]), get_flag/get_config/universe(name).assign(), track, server-side i18n t()/i18n_format(), testing, OpenFeature.
 ---
 
 # Shipeasy Python SDK
@@ -47,6 +47,41 @@ The app's AppConfig calls `configure()` from that dict at boot — no manual
 
 → More: `pages/installation.md` (per-framework setup, incl. the Django app),
 `pages/configuration.md` (every option).
+
+## Modules — load only what you use
+
+The package is one core plus six modules: `shipeasy.flags` (flags, configs,
+kill switches), `shipeasy.experiments` (universes, assign, exposures, sticky),
+`shipeasy.events` (track), `shipeasy.errors` (see()), `shipeasy.i18n` (t,
+formatters, i18n tags), `shipeasy.bug_reports` (public bug / feature intake,
+client key). `import shipeasy` + `shipeasy.configure()` = every module (existing
+apps unchanged). To load only some, use the core entry with ONE configure call
+and an explicit list:
+
+```python
+import os
+
+from shipeasy.core import configure, Client
+from shipeasy import flags, errors
+from shipeasy.errors import see
+
+configure(api_key=os.environ["SHIPEASY_SERVER_KEY"], modules=[flags, errors])
+```
+
+- Only listed modules fetch / poll / answer (errors-only: no request at all;
+  experiments fetches `/sdk/flags` too but never loads `shipeasy.flags`).
+- A read whose module is missing never raises: ONE warning (per module + API),
+  then the not-ready default (`get_flag` → `default`, `assign()` → not enrolled,
+  `track` / `see` → nothing sent, `t` → fallback or key).
+- `override_flag` / `override_config` / `override_experiment` RAISE when their
+  module is not configured.
+- In modular code import from `shipeasy.core` and the module entries — reading a
+  name off the `shipeasy` package (`shipeasy.Client`) loads every module.
+- `core.configure()` with no `modules=` starts nothing (warns once);
+  `configure_for_testing` / `configure_for_offline` default to every imported
+  module. Django: `SHIPEASY["MODULES"] = ["flags", "errors"]`.
+
+→ More: `pages/modules.md`.
 
 ## Evaluate (bound `Client(user)`)
 

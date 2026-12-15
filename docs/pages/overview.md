@@ -34,6 +34,14 @@ if a.get("button_color") == "green":
 client.track("purchase", {"amount": 49})  # on conversion
 ```
 
+## Modules
+
+The package is one core plus six modules (flags, experiments, events, errors,
+i18n, bug reports). `import shipeasy` loads them all and `shipeasy.configure()`
+starts them all; import `shipeasy.core` plus the ones you use and list them in
+`configure(..., modules=[flags, errors])` to load nothing else. See
+[modules](modules.md).
+
 ## What the bound `Client` does
 
 Everything you need per request is on `Client(user)` — no user argument on any
@@ -64,6 +72,7 @@ After any of them, you read the same way: `shipeasy.Client(user)`.
 
 - [installation](installation.md) — `pip install shipeasy`, frameworks, `configure()`
 - [configuration](configuration.md) — `configure()`, keys, `attributes`, one-shot vs poll, options
+- [modules](modules.md) — load only what you use: `shipeasy.core` + `modules=[...]`
 - [flags](flags.md) — `get_flag`, `get_flag_detail`, defaults
 - [configs](configs.md) — `get_config`, typed decode, defaults
 - [killswitches](killswitches.md) — `get_killswitch`

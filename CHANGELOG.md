@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.33.0 (2026-12-15)
+
+### Modular SDK — import only the modules you use
+
+The package is now one core plus six modules, each its own import:
+`shipeasy.flags` (flags, configs, kill switches), `shipeasy.experiments`
+(universes, `assign()`, exposures, sticky bucketing), `shipeasy.events`
+(`track`), `shipeasy.errors` (the `see()` family, `add_extras`),
+`shipeasy.i18n` (`t`, formatters, i18n tags) and `shipeasy.bug_reports` (public
+bug / feature intake). `shipeasy.core` holds only shared infrastructure —
+`configure` and its siblings, `Client(user)`, identity + anon-id middleware,
+logging, telemetry, the network switch, the `/collect` transport, the SSR
+bootstrap / devtools tags — and no feature logic.
+
+```python
+from shipeasy.core import configure, Client
+from shipeasy import flags, errors
+
+configure(api_key=os.environ["SHIPEASY_SERVER_KEY"], modules=[flags, errors])
+```
+
+- **One configure call, explicit list.** `modules=` takes module entries or
+  their names. Only listed modules fetch, poll and answer: errors / events only
+  makes no request and runs no poll thread; flags fetches `/sdk/flags`;
+  experiments fetches both blobs (targeting and holdout gates) through the
+  shared rules evaluator, never the flags module.
+- **A missing module never raises.** A read logs one warning per module + API,
+  naming the module to add, and returns the not-ready default. The test helpers
+  (`override_flag`, `override_config`, `override_experiment`, and the seeds of
+  `configure_for_testing`) raise instead.
+- **`import shipeasy` is unchanged.** It stays the full barrel and
+  `shipeasy.configure()` starts every module when `modules` is omitted. The
+  package `__init__` now resolves those names lazily (PEP 562), so
+  `import shipeasy.flags` loads core + flags only. `shipeasy.core.configure()`
+  with no list starts nothing and warns once; the test / offline siblings
+  default to every imported module.
+- **`shipeasy.bug_reports`** wraps the public intake already in the Admin API
+  client (`create_bug`, `create_feature_request`, `intake`) with the configured
+  `client_key`. New `bug-reports` extra (same packages as `admin`); imported on
+  the first call only.
+- **Third-party deps stay with their module.** Babel is imported only by the
+  i18n module; the Admin client's packages only by bug reports. The base install
+  still has no required dependency.
+- Django: `SHIPEASY["MODULES"] = ["flags", "errors"]` passes through.
+- Internals: `Engine` delegates each feature to its module (`_flags`,
+  `_experiments`, `_events`, `_see`, `_i18n`); `_eval` is split into `_rules`
+  (shared), `_exp_eval` (experiments) and `_assignment` (core); the see() wire
+  format, ambient extras and correlation token moved to core `_see_core`.
+  `shipeasy._eval` and `shipeasy._see` keep re-exporting their old names.
+- `tests/test_module_isolation.py` proves isolation per module in a fresh
+  interpreter (`sys.modules`); `tests/test_modules.py` covers the list, defaults,
+  warnings, test helpers and fetch scoping. New docs page: `modules`.
+
 ## 0.32.0 (2026-12-13)
 
 ### `t()` renders ICU select, selectordinal, number and date (sdk-ts 9.8.0 parity)

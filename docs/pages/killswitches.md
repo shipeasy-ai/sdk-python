@@ -5,6 +5,8 @@ and configs. `get_killswitch` reads it and returns a boolean. No telemetry is
 emitted for a kill-switch read. After [`configure()`](configuration.md), read it
 through the bound `shipeasy.Client(user)`.
 
+> **Module:** `shipeasy.flags` (kill switches ride the flags blob). See [modules](modules.md).
+
 ```python
 # construct once per callsite (cheap; binds the user)
 client = shipeasy.Client(current_user)

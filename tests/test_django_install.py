@@ -199,6 +199,15 @@ def test_build_configure_kwargs_dotted_attributes():
     assert kwargs["poll"] is False
 
 
+def test_build_configure_kwargs_passes_modules():
+    pytest.importorskip("django")
+    from shipeasy.django.apps import build_configure_kwargs
+
+    assert "modules" not in build_configure_kwargs({"SERVER_KEY": "k"})
+    kwargs = build_configure_kwargs({"SERVER_KEY": "k", "MODULES": ["flags", "errors"]})
+    assert kwargs["modules"] == ["flags", "errors"]
+
+
 def _sample_attrs(u):  # referenced by the dotted-path test
     return {"user_id": str(u)}
 

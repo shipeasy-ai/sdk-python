@@ -22,8 +22,10 @@ and configure via a ``SHIPEASY`` settings dict::
 is quiet outside production),
 Supported keys: ``SERVER_KEY`` (required — absent ⇒ no-op + warning),
 ``ATTRIBUTES`` (dotted import path to a callable, or a callable),
-``ENV``, ``DISABLE_TELEMETRY``, ``PRIVATE_ATTRIBUTES``, ``BASE_URL``, and
-``POLL`` (default ``False`` — Django is request-scoped under WSGI).
+``ENV``, ``DISABLE_TELEMETRY``, ``PRIVATE_ATTRIBUTES``, ``BASE_URL``,
+``POLL`` (default ``False`` — Django is request-scoped under WSGI), and
+``MODULES`` — the module names to start, e.g. ``["flags", "errors"]``
+(default: every module; see the modules docs).
 """
 
 from __future__ import annotations
@@ -85,6 +87,7 @@ def build_configure_kwargs(settings_dict: Optional[Dict[str, Any]]) -> Optional[
         ("DISABLE_TELEMETRY", "disable_telemetry"),
         ("PRIVATE_ATTRIBUTES", "private_attributes"),
         ("BASE_URL", "base_url"),
+        ("MODULES", "modules"),
     ):
         if key in cfg and cfg[key] is not None:
             kwargs[opt] = cfg[key]

@@ -147,7 +147,7 @@ def test_engine_guard_reports_and_still_returns_fallback(sent, monkeypatch):
     # internal read to blow up so the last-resort guard fires.
     ir._set_internal_ingest_key_for_test(FAKE_KEY)
     monkeypatch.setattr(
-        engine, "_get_config", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("internal invariant"))
+        engine._features["flags"], "_get_config", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("internal invariant"))
     )
 
     out = engine.get_config("some_config", default="fallback")

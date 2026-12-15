@@ -4,6 +4,8 @@ A flag (gate) evaluates to a boolean for a given user. After
 [`configure()`](configuration.md) has run once at startup, bind a user with
 `shipeasy.Client(user)` and read with **no user argument**.
 
+> **Module:** `shipeasy.flags` — on the full `import shipeasy` entry it is always on; with `shipeasy.core`, list it: `configure(..., modules=[flags])`. See [modules](modules.md).
+
 ```python
 # construct once per callsite (cheap; binds the user)
 client = shipeasy.Client(current_user)

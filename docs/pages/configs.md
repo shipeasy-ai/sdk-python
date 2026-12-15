@@ -4,6 +4,8 @@ A config is a typed JSON value with targeting. After
 [`configure()`](configuration.md), read it through the bound
 `shipeasy.Client(user)`.
 
+> **Module:** `shipeasy.flags` (configs ride the flags blob). See [modules](modules.md).
+
 ```python
 # construct once per callsite (cheap; binds the user)
 client = shipeasy.Client(current_user)

@@ -26,7 +26,7 @@ import threading
 import urllib.request
 from typing import Any, Optional
 
-from ._see import build_see_event, SeeLimiter
+from ._see_core import build_see_event, SeeLimiter
 from ._version import SDK_VERSION
 
 # ---- Baked-in destination ----
