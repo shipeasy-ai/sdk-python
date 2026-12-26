@@ -54,6 +54,7 @@ class ErrorCode(str, Enum):
     GENERATOR_NOT_CONNECTED = 'GENERATOR_NOT_CONNECTED'
     GENERATOR_BALANCE = 'GENERATOR_BALANCE'
     SPEND_LIMIT = 'SPEND_LIMIT'
+    PUBLISHER_NOT_CONNECTED = 'PUBLISHER_NOT_CONNECTED'
 
     @classmethod
     def from_json(cls, json_str: str) -> Self:
