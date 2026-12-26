@@ -53,6 +53,11 @@ configure(api_key=os.environ["SHIPEASY_SERVER_KEY"], modules=[flags, errors])
   interpreter (`sys.modules`); `tests/test_modules.py` covers the list, defaults,
   warnings, test helpers and fetch scoping. New docs page: `modules`.
 
+### Admin client: three new error codes
+
+- **Admin client:** `ErrorCode` gains `GENERATOR_NOT_CONNECTED`, `GENERATOR_BALANCE`
+  and `SPEND_LIMIT`, resynced from the admin API spec.
+
 ## 0.32.0 (2026-12-13)
 
 ### `t()` renders ICU select, selectordinal, number and date (sdk-ts 9.8.0 parity)
