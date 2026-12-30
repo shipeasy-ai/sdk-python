@@ -46,7 +46,7 @@ The runtime index. Keep it valid JSON and in sync with the files on disk:
   across all SDKs**: `overview, installation, configuration, flags, configs,
   killswitches, experiments, i18n, error-reporting, testing, openfeature,
   advanced`. Don't rename keys; the SDK may add extra ones (this one adds
-  `admin-api` and `modules` — the core + `modules=[...]` page, listed right
+  `admin-api`, `bug-reports` and `modules` — the core + `modules=[...]` page, listed right
   after `configuration`).
 - `snippets` — nested `{ group: { leaf: path } }`. Current groups: `release`
   (flags/configs/killswitches/experiments), `metrics` (track), `i18n`

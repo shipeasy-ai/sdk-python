@@ -74,7 +74,7 @@ pip install "shipeasy[i18n]"
 
 Public bug / feature intake (`shipeasy.bug_reports`) runs on the Admin API
 client's dependencies — install them only if you file tickets. See
-[modules](modules.md#bug-and-feature-intake):
+[Bug and feature reports](bug-reports.md):
 
 ```bash
 pip install "shipeasy[bug-reports]"      # same packages as shipeasy[admin]

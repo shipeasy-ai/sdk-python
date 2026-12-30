@@ -130,44 +130,9 @@ The base package still has no required third-party dependencies.
 
 ## Bug and feature intake
 
-`shipeasy.bug_reports` files onto your project's ops queue with the **client**
-key (`sdk_client_…` with the `tickets:public_create` scope). It is a thin door
-to the public intake in the [Admin API client](admin-api.md):
-
-```python
-# pip install "shipeasy[bug-reports]"
-from shipeasy.core import configure
-from shipeasy import bug_reports
-
-configure(
-    api_key=os.environ["SHIPEASY_SERVER_KEY"],
-    client_key=os.environ["SHIPEASY_CLIENT_KEY"],   # the PUBLIC client key
-    modules=[bug_reports],
-)
-
-bug_reports.create_bug(
-    title="Checkout 500s on Safari",          # required
-    steps_to_reproduce="Open the cart, tap the price row",
-    priority="high",                          # optional
-    tags=["ios", "checkout"],                 # optional — matched to existing tags
-    user={"user_id": "u_1", "plan": "pro"},   # optional — snapshots what the reporter had on
-)
-bug_reports.create_feature_request(title="Dark mode", use_case="Reading at night")
-```
-
-When a report is for one of your customers only, name them with `scope`. Triage can
-then limit the change to them, behind a feature flag Shipeasy creates:
-
-```python
-bug_reports.create_feature_request(
-    title="PO number on invoices",
-    scope={"attr": "org_id", "value": org.id, "label": org.name},
-)
-```
-
-Both return the created ticket. `bug_reports.intake()` returns the underlying
-`AdminClient` for the raw calls; pass `client_key=` to either to override the
-configured key.
+`create_bug` and `create_feature_request` file onto your project's
+ops queue with the **client** key. Setup, every field, and filing for one
+customer with `scope` are in [Bug and feature reports](bug-reports.md).
 
 ## Tests
 

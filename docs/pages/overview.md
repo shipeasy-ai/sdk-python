@@ -79,6 +79,7 @@ After any of them, you read the same way: `shipeasy.Client(user)`.
 - [experiments](experiments.md) — `universe(name).assign()`, `Assignment`, auto-exposure, `track`
 - [i18n](i18n.md) — cross-SDK loader story (server SDK has no `t()`)
 - [error-reporting](error-reporting.md) — `see()` structured reporting
+- [bug and feature reports](bug-reports.md) — file tickets from your app, `scope` for one customer
 - [testing](testing.md) — `configure_for_testing`, `configure_for_offline`, overrides
 - [openfeature](openfeature.md) — `ShipeasyProvider`
 - [advanced](advanced.md) — anon-id middleware, private attrs, sticky bucketing, manual exposure, SSR
