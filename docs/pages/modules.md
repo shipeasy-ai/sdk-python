@@ -155,6 +155,16 @@ bug_reports.create_bug(
 bug_reports.create_feature_request(title="Dark mode", use_case="Reading at night")
 ```
 
+When a report is for one of your customers only, name them with `scope`. Triage can
+then limit the change to them, behind a feature flag Shipeasy creates:
+
+```python
+bug_reports.create_feature_request(
+    title="PO number on invoices",
+    scope={"attr": "org_id", "value": org.id, "label": org.name},
+)
+```
+
 Both return the created ticket. `bug_reports.intake()` returns the underlying
 `AdminClient` for the raw calls; pass `client_key=` to either to override the
 configured key.

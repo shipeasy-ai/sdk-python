@@ -282,9 +282,14 @@ def test_bug_reports_files_through_the_public_intake(monkeypatch):
     monkeypatch.setattr(bug_reports, "intake", lambda client_key=None: FakeAdmin())
     core.configure_for_testing(modules=[bug_reports], client_key="sdk_client_x")
     assert bug_reports.create_bug(title="Checkout 500s", steps_to_reproduce="tap") == "ok-bug"
-    assert bug_reports.create_feature_request(title="Dark mode", use_case="night") == "ok-feature"
+    scope = {"attr": "org_id", "value": "acme"}
+    assert (
+        bug_reports.create_feature_request(title="Dark mode", use_case="night", scope=scope)
+        == "ok-feature"
+    )
     assert calls[0][1].steps_to_reproduce == "tap"
     assert calls[1][1].use_case == "night"
+    assert calls[1][1].to_dict()["scope"] == scope
 
 
 def test_bug_reports_intake_uses_the_configured_client_key():
