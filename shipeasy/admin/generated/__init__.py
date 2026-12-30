@@ -71,6 +71,7 @@ __all__ = [
     "OpsRun",
     "OpsRunAction",
     "OpsRunActionOrNull",
+    "PublicTicketScope",
     "RemoveFromGateWhitelistRequest",
     "SetGateWhitelistRequest",
     "SlackConnectorData",
@@ -137,6 +138,7 @@ from shipeasy.admin.generated.models.ops_reporter_killswitch import OpsReporterK
 from shipeasy.admin.generated.models.ops_run import OpsRun as OpsRun
 from shipeasy.admin.generated.models.ops_run_action import OpsRunAction as OpsRunAction
 from shipeasy.admin.generated.models.ops_run_action_or_null import OpsRunActionOrNull as OpsRunActionOrNull
+from shipeasy.admin.generated.models.public_ticket_scope import PublicTicketScope as PublicTicketScope
 from shipeasy.admin.generated.models.remove_from_gate_whitelist_request import RemoveFromGateWhitelistRequest as RemoveFromGateWhitelistRequest
 from shipeasy.admin.generated.models.set_gate_whitelist_request import SetGateWhitelistRequest as SetGateWhitelistRequest
 from shipeasy.admin.generated.models.slack_connector_data import SlackConnectorData as SlackConnectorData

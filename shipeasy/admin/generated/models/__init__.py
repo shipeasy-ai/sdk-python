@@ -54,6 +54,7 @@ from shipeasy.admin.generated.models.ops_reporter_killswitch import OpsReporterK
 from shipeasy.admin.generated.models.ops_run import OpsRun
 from shipeasy.admin.generated.models.ops_run_action import OpsRunAction
 from shipeasy.admin.generated.models.ops_run_action_or_null import OpsRunActionOrNull
+from shipeasy.admin.generated.models.public_ticket_scope import PublicTicketScope
 from shipeasy.admin.generated.models.remove_from_gate_whitelist_request import RemoveFromGateWhitelistRequest
 from shipeasy.admin.generated.models.set_gate_whitelist_request import SetGateWhitelistRequest
 from shipeasy.admin.generated.models.slack_connector_data import SlackConnectorData

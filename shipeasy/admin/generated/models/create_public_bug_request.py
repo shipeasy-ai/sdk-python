@@ -23,13 +23,14 @@ from typing_extensions import Annotated
 from shipeasy.admin.generated.models.notification_target import NotificationTarget
 from shipeasy.admin.generated.models.ops_item_priority import OpsItemPriority
 from shipeasy.admin.generated.models.ops_item_status import OpsItemStatus
+from shipeasy.admin.generated.models.public_ticket_scope import PublicTicketScope
 from typing import Optional, Set
 from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
 class CreatePublicBugRequest(BaseModel):
     """
-    Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+    Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
     """ # noqa: E501
     title: Annotated[str, Field(min_length=1, strict=True, max_length=200)] = Field(description="One-line bug title (no leading/trailing whitespace).")
     steps_to_reproduce: Optional[Annotated[str, Field(strict=True, max_length=8000)]] = Field(default='', description="How to reproduce the bug.", alias="stepsToReproduce")
@@ -46,9 +47,10 @@ class CreatePublicBugRequest(BaseModel):
     viewport: Optional[Annotated[str, Field(strict=True, max_length=40)]] = Field(default=None, description="Reporter's viewport (e.g. `1280x720`), or `null`.")
     context: Optional[Dict[str, Any]] = Field(default=None, description="Arbitrary capture context, or `null`.")
     user: Optional[Dict[str, Any]] = Field(default=None, description="The reporter's SDK identity — the same user attribute object your app passes to the Shipeasy SDK to evaluate flags (`user_id`, `anonymous_id`, `email`, plus any targeting attributes). When present, Shipeasy evaluates every feature flag, kill switch and running experiment for this user at filing time and stores the result on the ticket as `context.reporter`, so triage (and any agent working the ticket) sees exactly which features the reporter had on. The browser and React Native devtools attach the identified user automatically. Omit it (or send `null`) to file without a feature snapshot.")
+    scope: Optional[PublicTicketScope] = Field(default=None, description="The one user or account of yours this bug is for, e.g. `{ \"attr\": \"org_id\", \"value\": \"acme\", \"label\": \"Acme Inc\" }`. Shown on the ticket. If the change turns out to be specific to them, triage offers to build it for that scope only, behind a flag limited to it. Reports without a `dedupKey` dedupe per scope, so two customers asking for the same thing file two tickets. A `dedupKey` repeat never changes the ticket's scope; one that arrives from another scope is noted in the \"re-triggered\" comment. Omit it (or send `null`) when the fix is for everyone.")
     dedup_key: Optional[Annotated[str, Field(strict=True, max_length=200)]] = Field(default=None, description="Caller-chosen dedupe identity for this report, stored on the ticket. A repeat submission carrying the same key does NOT file a second ticket: the open ticket already holding that key is refreshed from this payload (title and the report fields overwritten, a \"re-triggered\" comment appended) and returned with `deduped: true` and `updated: true`. Triage state a human owns — status, priority, assignee, tags — is left untouched, and a `resolved`/`wont_fix` ticket no longer holds the key, so a failure that comes back after being closed files a fresh ticket. Omit it to fall back to the derived (title + `context.step`) dedupe, whose repeats return the existing ticket unchanged.", alias="dedupKey")
     notify: Optional[NotificationTarget] = Field(default=None, description="Where this bug's completion notification lands.")
-    __properties: ClassVar[List[str]] = ["title", "stepsToReproduce", "actualResult", "expectedResult", "priority", "status", "assigneeId", "subscribers", "tags", "reporterEmail", "pageUrl", "userAgent", "viewport", "context", "user", "dedupKey", "notify"]
+    __properties: ClassVar[List[str]] = ["title", "stepsToReproduce", "actualResult", "expectedResult", "priority", "status", "assigneeId", "subscribers", "tags", "reporterEmail", "pageUrl", "userAgent", "viewport", "context", "user", "scope", "dedupKey", "notify"]
 
     @field_validator('title')
     def title_validate_regular_expression(cls, value):
@@ -99,6 +101,9 @@ class CreatePublicBugRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of scope
+        if self.scope:
+            _dict['scope'] = self.scope.to_dict()
         # override the default output from pydantic by calling `to_dict()` of notify
         if self.notify:
             _dict['notify'] = self.notify.to_dict()
@@ -142,6 +147,11 @@ class CreatePublicBugRequest(BaseModel):
         if self.user is None and "user" in self.model_fields_set:
             _dict['user'] = None
 
+        # set to None if scope (nullable) is None
+        # and model_fields_set contains the field
+        if self.scope is None and "scope" in self.model_fields_set:
+            _dict['scope'] = None
+
         # set to None if notify (nullable) is None
         # and model_fields_set contains the field
         if self.notify is None and "notify" in self.model_fields_set:
@@ -174,6 +184,7 @@ class CreatePublicBugRequest(BaseModel):
             "viewport": obj.get("viewport"),
             "context": obj.get("context"),
             "user": obj.get("user"),
+            "scope": PublicTicketScope.from_dict(obj["scope"]) if obj.get("scope") is not None else None,
             "dedupKey": obj.get("dedupKey"),
             "notify": NotificationTarget.from_dict(obj["notify"]) if obj.get("notify") is not None else None
         })

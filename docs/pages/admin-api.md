@@ -125,6 +125,25 @@ admin.ops.create_public_bug(
 )
 ```
 
+### Say which customer it is for
+
+When a report may only make sense for one of your users or accounts, name them with
+`scope`: the SDK user attribute that identifies them (`attr`, default `user_id`), its
+`value` as a string, and a `label` to show. The ticket shows who it was filed for, and
+triage can offer to build the change for them alone, behind a feature flag Shipeasy
+creates and limits to that scope. Every change limited to the same scope shares one flag.
+
+```python
+from shipeasy.admin.generated.models import PublicTicketScope
+
+admin.ops.create_public_feature_request(
+    CreatePublicFeatureRequestRequest(
+        title="PO number on invoices",
+        scope=PublicTicketScope(attr="org_id", value=org.id, label=org.name),
+    )
+)
+```
+
 ## List the ops queue
 
 ``list_ops_items`` reads the project's tickets (bugs, feature requests, errors, alerts) in
